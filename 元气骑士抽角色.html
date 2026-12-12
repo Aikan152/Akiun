@@ -1,0 +1,540 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>元气骑士 · 抽角色 + 技能</title>
+<style>
+  :root{
+    --bg:#0d0a16; --gold:#ffcf4a; --gold2:#ff9b1f;
+    --line:rgba(255,207,74,.55); --text:#f2ecff; --dim:#9a90b8;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    margin:0;color:var(--text);
+    font-family:"Microsoft YaHei","PingFang SC","Noto Sans SC",system-ui,sans-serif;
+    background:
+      radial-gradient(1100px 700px at 50% -15%, #3a2470 0%, rgba(58,36,112,0) 62%),
+      radial-gradient(800px 520px at 82% 112%, #123a54 0%, rgba(18,58,84,0) 60%),
+      var(--bg);
+    min-height:100%;display:flex;padding:18px 16px 28px;overflow-x:hidden;
+  }
+  body::before{
+    content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+    background-image:linear-gradient(rgba(255,255,255,.028) 1px,transparent 1px);
+    background-size:100% 3px;mix-blend-mode:overlay;opacity:.7;
+  }
+  .app{position:relative;z-index:1;width:100%;max-width:520px;margin:auto;display:flex;flex-direction:column;gap:13px}
+
+  header{text-align:center}
+  h1{
+    margin:0;font-size:24px;letter-spacing:.13em;font-weight:800;
+    color:var(--gold);text-shadow:0 2px 0 #6e3d00, 0 0 22px rgba(255,155,31,.45);
+  }
+  .sub{margin:5px 0 0;font-size:12px;color:var(--dim);letter-spacing:.16em}
+
+  .stage{position:relative}
+  .card{
+    position:relative;border-radius:20px;padding:14px 16px 12px;
+    background:linear-gradient(180deg,#241b45 0%,#171130 100%);
+    border:2px solid var(--line);
+    box-shadow:0 0 0 2px rgba(0,0,0,.6), 0 18px 40px -14px rgba(0,0,0,.85),
+               inset 0 0 42px rgba(120,80,255,.16);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    min-height:484px;
+    transition:border-color .2s, box-shadow .3s;
+  }
+  .card::after{
+    content:"";position:absolute;inset:6px;border-radius:14px;
+    border:1px dashed rgba(255,255,255,.07);pointer-events:none;
+  }
+  .card.hot{border-color:rgba(255,207,74,.95);box-shadow:0 0 0 2px rgba(0,0,0,.6),0 0 34px rgba(255,180,60,.32),inset 0 0 42px rgba(255,170,40,.12)}
+
+  .pic img:not([src]){visibility:hidden}
+  .pic{width:128px;height:128px;display:flex;align-items:center;justify-content:center}
+  .pic img{
+    width:128px;height:128px;image-rendering:pixelated;image-rendering:crisp-edges;
+    filter:drop-shadow(0 8px 12px rgba(0,0,0,.6));
+    -webkit-user-drag:none;user-select:none;
+  }
+  .card.landed .pic img{animation:pop .42s cubic-bezier(.18,1.5,.42,1)}
+  @keyframes pop{0%{transform:scale(.72) rotate(-5deg);opacity:.35}62%{transform:scale(1.09) rotate(1.5deg)}100%{transform:scale(1) rotate(0)}}
+
+  .name{
+    font-size:27px;font-weight:800;letter-spacing:.05em;line-height:1.15;margin-top:2px;
+    color:#fff;text-shadow:0 2px 0 #3a1f00, 0 0 18px rgba(255,196,70,.55);text-align:center;
+  }
+  .name.small{font-size:21px}
+
+  /* 技能区 */
+  .skillbox{
+    width:100%;margin:9px 0 8px;padding:9px 12px 10px;border-radius:13px;
+    background:linear-gradient(180deg,rgba(255,180,60,.13),rgba(255,140,40,.05));
+    border:1px solid rgba(255,190,80,.34);
+    display:flex;flex-direction:column;align-items:center;gap:2px;
+    transition:box-shadow .3s;
+  }
+  .card.landed .skillbox{box-shadow:0 0 22px rgba(255,180,60,.28) inset}
+  .sklabel{font-size:10.5px;letter-spacing:.3em;color:#c9a860;text-indent:.3em}
+  .skbig{
+    font-size:25px;font-weight:800;letter-spacing:.03em;line-height:1.25;text-align:center;
+    color:#ffdf87;text-shadow:0 2px 0 #7a3d00, 0 0 20px rgba(255,180,60,.55);
+    max-width:100%;word-break:break-word;
+  }
+  .skbig.long{font-size:19px}
+  .skbig.mid{font-size:22px}
+  .skichips{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin-top:5px}
+  .skc{
+    font-size:11px;padding:1px 7px;border-radius:6px;color:#8e84ad;
+    background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.09);
+  }
+  .skc.on{color:#3a1e00;background:var(--gold);border-color:#ffe9a8;font-weight:700}
+
+  .stats{display:flex;gap:5px;flex-wrap:wrap;justify-content:center;margin-bottom:8px}
+  .stat{
+    display:flex;align-items:baseline;gap:3px;font-size:11.5px;color:#cfc4ea;
+    background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.1);
+    border-radius:8px;padding:2px 7px;
+  }
+  .stat b{font-size:13px;color:#fff;font-weight:700;font-variant-numeric:tabular-nums}
+  .stat i{font-style:normal;color:#9d92c4;font-size:10.5px}
+
+  .info{width:100%;display:flex;flex-direction:column;gap:4px;padding:0 2px}
+  .line{display:flex;gap:8px;align-items:flex-start;font-size:12px;line-height:1.4}
+  .k{flex:0 0 54px;color:#8d82b4;letter-spacing:.03em;padding-top:1px}
+  .v{flex:1;color:#e7e0fb;min-width:0}
+
+  .tag{font-size:11.5px;color:var(--dim);letter-spacing:.1em;margin-top:9px;min-height:15px;text-align:center}
+
+  .controls{display:flex;flex-direction:column;gap:9px;align-items:center}
+  .btn{font-family:inherit;cursor:pointer;border:0;border-radius:11px;transition:transform .08s, box-shadow .15s, background .15s;user-select:none}
+  .primary{
+    width:100%;padding:14px 0;font-size:19px;font-weight:800;letter-spacing:.4em;
+    text-indent:.4em;color:#3a1e00;
+    background:linear-gradient(180deg,#ffd964 0%,var(--gold) 45%,var(--gold2) 100%);
+    box-shadow:0 5px 0 #9a5000, 0 12px 26px -8px rgba(255,150,20,.7);
+    border:2px solid #ffe9a8;
+  }
+  .primary:hover{filter:brightness(1.05)}
+  .primary:active{transform:translateY(4px);box-shadow:0 1px 0 #9a5000,0 6px 14px -8px rgba(255,150,20,.7)}
+  .primary:disabled{opacity:.55;cursor:default;transform:none}
+  .row{display:flex;align-items:center;gap:7px;width:100%;justify-content:space-between;flex-wrap:wrap}
+  .switch{display:flex;align-items:center;gap:7px;font-size:13px;color:#d8cff0;cursor:pointer;user-select:none}
+  .switch input{appearance:none;width:36px;height:21px;border-radius:11px;background:#332a52;border:1px solid #4a3d72;position:relative;cursor:pointer;transition:.18s;margin:0}
+  .switch input::after{content:"";position:absolute;top:2px;left:2px;width:15px;height:15px;border-radius:50%;background:#8f83b8;transition:.18s}
+  .switch input:checked{background:#5b3fb0;border-color:#8a6be0}
+  .switch input:checked::after{transform:translateX(15px);background:var(--gold)}
+  .ghost{
+    padding:7px 10px;font-size:12.5px;color:#cfc4ea;background:rgba(255,255,255,.05);
+    border:1px solid rgba(255,255,255,.12);white-space:nowrap;
+  }
+  .ghost:hover{background:rgba(255,255,255,.1);color:#fff}
+  .meta{font-size:11.5px;color:var(--dim);letter-spacing:.06em;text-align:center;min-height:14px}
+  .meta b{color:var(--gold);font-weight:600}
+
+  .history{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;min-height:24px}
+  .chip{
+    font-size:11.5px;padding:3px 8px;border-radius:20px;color:#d9cff5;
+    background:rgba(122,90,220,.16);border:1px solid rgba(140,110,240,.32);
+  }
+  .chip.now{color:#3a1e00;background:var(--gold);border-color:#ffe9a8}
+  .chip.old{opacity:.5}
+
+  details.pool{font-size:12.5px;color:var(--dim)}
+  details.pool summary{cursor:pointer;text-align:center;list-style:none;padding:6px;letter-spacing:.1em}
+  details.pool summary::-webkit-details-marker{display:none}
+  details.pool summary::before{content:"▸ ";color:var(--gold)}
+  details.pool[open] summary::before{content:"▾ "}
+  .grid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:8px}
+  .cell{
+    background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.09);border-radius:9px;
+    padding:4px 2px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;
+    font-size:9.5px;color:#bdb2da;line-height:1.1;transition:.15s;overflow:hidden;
+  }
+  .cell img{width:30px;height:30px;image-rendering:pixelated;display:block}
+  .cell span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .cell.off{opacity:.26;filter:grayscale(1)}
+  .cell:active{transform:scale(.94)}
+  .poolbar{display:flex;justify-content:center;gap:14px;margin-top:9px;font-size:12px}
+  .link{color:var(--gold);cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
+
+  footer{text-align:center;font-size:10.5px;color:#6d6488;letter-spacing:.03em;line-height:1.7}
+  .toast{
+    position:fixed;left:50%;bottom:24px;transform:translate(-50%,16px);z-index:9;
+    background:rgba(30,22,56,.96);border:1px solid var(--line);color:#ffeec2;
+    padding:8px 16px;border-radius:24px;font-size:13px;opacity:0;pointer-events:none;
+    transition:.25s;box-shadow:0 10px 30px rgba(0,0,0,.5);
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  @media (max-width:400px){
+    h1{font-size:21px}
+    .pic,.pic img{width:116px;height:116px}
+    .card{min-height:466px}
+    .name{font-size:24px}
+    .skbig{font-size:22px}
+    .grid{grid-template-columns:repeat(5,1fr)}
+  }
+
+  /* 文件预览器 / 关闭了 JS 时显示 */
+  .nojs{
+    position:fixed;left:0;right:0;top:0;z-index:99;
+    background:linear-gradient(180deg,#ffd964,#ff9b1f);color:#3a1e00;
+    padding:14px 16px 15px;font-size:13.5px;line-height:1.65;font-weight:600;
+    box-shadow:0 6px 20px rgba(0,0,0,.55);text-align:center;
+  }
+  .nojs b{color:#000}
+  .nojs .big{display:block;font-size:15.5px;letter-spacing:.04em;margin-bottom:3px}
+</style>
+</head>
+<body>
+<noscript>
+  <div class="nojs">
+    <span class="big">现在是在「文件预览」里，按钮点不动</span>
+    点右上角 <b>···</b> → <b>用其他应用打开</b> → 选 <b>Chrome / 系统浏览器 / Safari</b>
+  </div>
+</noscript>
+<div class="app">
+  <header>
+    <h1>今日谁上阵</h1>
+    <p class="sub">元气骑士 · 角色 + 技能 一起抽</p>
+  </header>
+
+  <main class="stage">
+    <div class="card" id="card">
+      <div class="pic"><img id="img" alt=""></div>
+      <div class="name" id="name">准备好了吗</div>
+
+      <div class="skillbox">
+        <div class="sklabel">本 局 技 能</div>
+        <div class="skbig" id="skbig">—</div>
+        <div class="skichips" id="skchips"></div>
+      </div>
+
+      <div class="stats" id="stats">
+        <span class="stat"><i>血</i><b id="hp">–</b></span>
+        <span class="stat"><i>甲</i><b id="ar">–</b></span>
+        <span class="stat"><i>能</i><b id="en">–</b></span>
+        <span class="stat"><i>暴</i><b id="cr">–</b></span>
+        <span class="stat"><i>刀</i><b id="hd">–</b></span>
+      </div>
+
+      <div class="info">
+        <div class="line"><span class="k">初始武器</span><span class="v" id="wp">—</span></div>
+        <div class="line"><span class="k">被动天赋</span><span class="v" id="tl">—</span></div>
+        <div class="line"><span class="k">解锁</span><span class="v" id="un">—</span></div>
+      </div>
+
+      <div class="tag" id="tag">按一下，角色和技能一起抽</div>
+    </div>
+  </main>
+
+  <div class="controls">
+    <button class="btn primary" id="spin">开 抽</button>
+    <div class="row">
+      <label class="switch"><input type="checkbox" id="uniq" checked><span>本轮不重复</span></label>
+      <button class="btn ghost" id="reskill">换个技能</button>
+      <button class="btn ghost" id="sound">🔊</button>
+      <button class="btn ghost" id="reset">重置</button>
+    </div>
+    <div class="meta" id="meta"></div>
+  </div>
+
+  <div class="history" id="history"></div>
+
+  <details class="pool">
+    <summary>调整池子（点掉不想玩的）</summary>
+    <div class="grid" id="grid"></div>
+    <div class="poolbar"><span class="link" id="enableAll">全部放回</span></div>
+  </details>
+
+  <footer>
+    42 名角色 × 各自技能 · 面板为初始值（满级生命/护甲 +1、能量 +20）<br>
+    数据来自灰机 wiki · 离线可用
+  </footer>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const CH = [{"n":"骑士","i":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAYAAAA9zQYyAAADYklEQVR42u3dMWtTURiA4XOlkElwsGkrTYYOKRQUOoji0oqDf0CEUvUHuGmLLo4uSqtbf4BSCiI4O4jtIkoHQaHQDB2aYiRdCoWOxs1R+CSH3mueZz5Jk3teDxf8uClqtVqqssnGVGj9QWevn4bIZGOqCF6fSn/fMwn+I4JG0CBoEDQIGkGDoEHQIGgQNMOoyD3L0WpdDK1vt79nnbV4uPwstH56eqZUG7a7uxNa/2Llce79LYL764QGQSNoEDQIGgQNgkbQIGgQNAga0uBmORrNVmh9Z7/dr/KsxeSF6dD6gx+7lQ4i96xIo9kqgv04oXHLAYIGQYOgQdAIGgQNggZBg6BJZjn+KjSbsbC4HHrz+fk5u1Ihm5tbofUb6yvhRp3QuOUAQYOgQdAgaAQNggZBg6BB0AyRkXq9EXpBr9cJrZ+YGM36Be6O38z7L/7Kp6zv/+vLtVIF8frn+1Ltb7RPJzRuOUDQIGgQNIIGQYOgQdAgaAQNqfrP5cj6nI3o//U/nXsQWv/x83O7OEDXrz4KrX+y9TK0vts9TDmf4+GExi0HCBoEDYJG0CBoEDQIGgSNoKHiRobtC99bWw2t//p2tVSff/bWUmj9q/tLyQkNggZBg6BB0AgaBA2CBkGDoBE0JLMcqZzPkUhrY8lzNpzQIGgQNAgaBI2gQdAgaBA0gnYJEDQksxwpx292RH+TpWzP2YgKf/6TO1mvvxMaBA2CRtAgaBA0CBoEjaBB0CBoGKiiVqv1Iy94c+Ny6A9cmtp3lfnj214ztP72h20nNG45QNAgaBA0CBpBg6BB0CBoEDTDpJgdOx96wc7RcdbZjyizIulUZy2iorMZM+fOFk5o3HKAoEHQIGgQNIIGQYOgQdAgaIbIyM7RcdY/8G58Lu/7n8TWT0yMhtZ3u4el2rDsn3889zfYjs4OOaFxywGCBkGDoEHQCBoEDYIGQYOgSUP2GyuhFzSardD6zn479ByPhcXlVOXZidzKNluysb4S7acI9uOExi0HCBoEDYIGQSNoEDQIGgQNgiaZ5Ric3LMfUWWbFUklm7X4h/3NOpvhhMYtBwgaBA2CBkEjaBA0CBoEDYImmeWolHq9EVrf63X6w7TB9XqjCF4fJzQIGgQNgkbQIGgQNAgaBI2gQdBwen4Dn9KVENzzMYoAAAAASUVORK5CYII=","hp":"6","ar":"5","en":"180","cr":"5","hd":"4","w":"崭新的手枪","t":"破甲保护","sk":["火力全开","全力攻击","混沌打击"],"u":"初始解锁"},{"n":"游侠","i":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAYAAAA9zQYyAAADP0lEQVR42u3dMWsUQRiA4Vk5WAN3EA4xkEbwCIdoFC2ijY2lhZWVjUpEJKWgYGNroVimEEMUwR+Qwt+gKRSVFCEkYGMhEoQERBTP3/DBjbeTfZ56QvZm3wwL+dir6rpOJRt0e6H12/t7o9Qig26vCu5P0Z/3UIIDRNAIGgQNggZBI2gQNAgaBA2Cpo2q3LMcZ6b7ofUff+xmnbV4enYhtP7kkaONumEb37+F1t/9sJ77/lbB++uEBkEjaBA0CBoEDYJG0CBoEDQIGtL4Zjlyz2aUPmtRutyzIrlnP5zQeOQAQYOgQdAIGgQNggZBg6ARNKT2vZfDbEY6uLMZ0f3/D+8JqZzQeOQAQYOgQdAgaAQNggZBg6BB0LRIZ9DthX5ge38vmc1Ixcxm5Jb7/kb7dELjkQMEDYIGQSNoEDQIGgQNgkbQkMp/L0er3rPxZ+FCaH1n/W1q0mzG8PKVrNfTtM8bfY+HExqPHCBoEDQIGkGDoEHQIGgQNIKGwnVS4e+diM42LK4+D62/P5N3FiX39a/cvNWo72RxQoOgETQIGgQNggZBI2gQNAgaBA2pqFmO6GzD/KXZ2C9YjS2/+uROszYoeP3h/Umx/d94s+aEBkGDoBE0CBoEDYIGQSNoEDQIGtLkZjkeXLsRWv/o9YvQ+mHmD7z+6mHRN6z064/2k3zHCh45QNAgaBA0CBpBg6BB0CBoEDTJLEea4P/uh/PHYr/gt5s4VhdnQss3p/tOaBA0CBpBg6BB0CBoEDSCBkGDoGF8qsMnToV+YLSzNYqsrx8vp6yzHIXb/PylUfsTvZ6oX/eWYoEen6uc0HjkAEGDoEHQIGgEDYIGQYOgQdC0SGe0s2UXUjmzELmvZ/HZy9D6ldvXs15/tE8nNB45QNAgaBA0ggZBg6BB0CBoBA2Fq+q6jv0FnD4XWv/30/tGvccj92xD2yxvvYv2UwX7cULjkQMEDYIGQYOgETQIGgQNggZBk8xyjPEvJvPsR9TS3Plk1mJ8Bt1+aDZje3/XCQ2CRtAgaBA0CBoEjaBB0CBoEDSkyc1y5DY71Qut//pzb9SmGzw71auC++OEBkGDoEHQCBoEDYIGQYOgETQIGibnH9ynnpA67AWOAAAAAElFTkSuQmCC","hp":"5","ar":"3","en":"180","cr":"10","hd":"5","w":"小明小红","t":"暴击穿透","sk":["翻滚","居合斩","地堂刀"],"u":"2000 宝石"},{"n":"法师","i":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAYAAAA9zQYyAAADLUlEQVR42u3dv2sTYRjA8ffaymGHGlIU0UAh+GOoSDp0cLIQlNA/wMnVzU06izgWndxcndxcpEtBJ4cOBqGLSkEoIkpLcSg4xPgXWHgk197rfT7zm3DJfXm54eG9oizLlLNeZy60frj7c5wapNeZK4L/T9a/dyrBf0TQCBoEDYIGQSNoEDQIGgQNgqaJiqpnOa6fPxda/+Hb90pnLd48uNGoG7zy5F3V97cI3l87NAgaQYOgQdAgaBA0ggZBg6BB0JAmN8tR9WzG+qAf+v7lxUN3cYK2tmdD69c2Nms1+2GHxiMHCBoEDYJG0CBoEDQIGgSNoCE171wOsxmk45r9SCkVdmg8coCgQdAgaBA0ggZBg6BB0CBoGmSm226FPrCzf+Bf49hE+7RD45EDBA2CBkEjaBA0CBoEDYJG0JDyP5ej0nM2opzLcbTWxdVKv3/6+dfQ+o2Fj5VeT/QcDzs0HjlA0CBoEDSCBkGDoEHQIGgEDZmbSZm/syPq1u2VWv3ehatnanU9uyk2yzH4ciW0/u1wL3ZBpR0ajxwgaBA0CBoEjaBB0CBoEDQImmSW4wRFZwNG9y6E1vcfPw2t//ziUa3+n0t3H2Z9/XZoEDSCBkGDoEHQIGgEDYIGQYOgIU10luP0q/nQ+pu9+dSkcy2wQ4OgQdAIGgQNggZBg6ARNAgaBA2pxudyRN+pUfXsR+7nVNTt+sPvTLFDg6ARNAgaBA2CBkEjaBA0CBoEDUcprp3qhD7waerHOLJ+fdAPff/y4mHWf+j8615o/d7qMOvfu7U9G1q/trEZWn/599nCDo1HDhA0CBoEDYJG0CBoEDQIGgRNgxRlWUY/E5rlePbrTq1+cNXnftRN3c7NuF++DDdqh8YjBwgaBA2CBkEjaBA0CBoEDYImmeX4q6VR7ByP99O7Wc9+kCY6m7E06hTBfuzQeOQAQYOgQdAgaAQNggZBg6BB0CSzHJNT9exHVPSdL7mLvtPkH+5vpbMZdmg8coCgQdAgaBA0ggZBg6BB0CBoklmOrHTbrdD6nf2DcZNucLfdKoL/jx0aBA2CBkEjaBA0CBoEDYJG0CBoODl/AGZYf2J96PTVAAAAAElFTkSuQmCC","hp":"3","ar":"5","en":"240","cr":"0","hd":"3","w":"法典","t":"元素精通","sk":["奥术闪电","寒冰穿刺","火焰飓风"],"u":"3000 宝石"},{"n":"刺客","i":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAYAAAA9zQYyAAAC2UlEQVR42u3dMW7TUBjA8WcU2a0sErWIocqA2BiSIyAu0AOVE8CBeoGqR4j3iiHqgKBqkUXrgbCxMXyQp9p5v9/80sb2X09v+ORUTdOkKWvbRWh939/vUkHadlEF78+kr/dFggMiaAQNggZBg6ARNAgaBA2CBkFToir3LMd8/jq0/uHha9ZZi9XqQ9br/Zx+hdZfZN5Tuu4q9/Otgs/XDg2CRtAgaBA0CBoEjaBB0CBoEDT83SyNbDYj96xFaXLfz6672o1p9sMOjSMHCBoEDYJG0CBoEDQIGgSNoCEVNsthNoP/eb7R2Y+UUmWHxpEDBA2CBkGDoBE0CBoEDYIGQVOQWV23oQ8MQz+qC4j+psnYjO37X4xsj4v2aYfGkQMEDYIGQSNoEDQIGgQNgkbQMHGzYehD70lYnq3TmGYbzrtrT3GPLlfvU87Zj2g/29vNzg6NIwcIGgQNggZBI2gQNAgaBA2CJvmNlYP1eLkMrT863/r+dmgQNAgaBI2gQdAgaBA0CBpBg6BB0CBoBA2CBkGDoEHQCBoEDYIGQYOgSd7Lceim/p6K0t6zYYdG0CBoEDQIGgSNoEHQIGgQNAiawlRN0+wiH/j0ZhX6B+uXJ+4yf2x+3IXWf/zS2aFx5ABBg6BB0CBoBA2CBkGDoEHQlKR6Nz8NfeDmqQ/NfizP1lkv4OTVqae4R3ffvmf9+9vbTWj926at7NA4coCgQdAgaBA0ggZBg6BB0CBoCjK7eepTSbMHpc1+5J7NyC3apx0aRw4QNAgaBI2gQdAgaBA0CBpBQ5r+b6yEPnB8tAit//l4P6r3eJCe9T0bx0eLKtiPHRpHDhA0CBoEDYJG0CBoEDQIGgRNMsuxP7lnP6JKmxWJzlr8w/PNOpthh8aRAwQNggZBg6ARNAgaBA2CBkGTzHJMSl23ofXD0O9KesB13VbB+2OHBkGDoEHQCBoEDYIGQYOgETQIGp7Pb2SGfOvEbl+bAAAAAElFTkSuQmCC","hp":"4","ar":"4","en":"180","cr":"10","hd":"5","w":"血刃","t":"近战反弹","sk":["暗影之刃","分身术","影遁"],"u":"4000 宝石"},{"n":"炼金术士","i":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAYAAAA9zQYyAAAC+0lEQVR42u3dMYrUUBjA8ffGGVKIjBZDtosoamcl28keQDzCCnsJKxERKy8huEcQDzDtYGUnopjOYQpdxGJYNJ7A4lvmscnk96uTkJn355HiI8lVVaUhaw5y6Pj2e9elEWkOcg7+P4P+vZMEe0TQCBoEDYIGQSNoEDQIGgQNgmaMculZjmYRu3672RYdJnh2Uvb3Pn0Uu/7r99ui9/Pqzbb0+ubg+tqhQdAIGgQNggZBg6ARNAgaBA2Chv+bpp7NZhwf1bH7ufXTKqbdza60X6+Hjj9drrs+zX7YofHIAYIGQYOgETQIGgQNggZBI2hII5vlMJux36L//3Gqi85+pJSyHRqPHCBoEDQIGgSNoEHQIGgQNAiaEZnW81nohPXZeerTbEb0myZ907f7j37zJby+y9jh0T7t0HjkAEGDoEHQCBoEDYIGQYOgETQMXK6qqlfv2YjONlSPN1Zxh7bvFqnk7McFvuFih8YjBwgaBA2CBkEjaBA0CBoEDYIm+cbK/nrx7V7s+Juf3L8dGgQNggZBI2gQNAgaBA2CRtAgaBA0CBpBg6BB0CBoEDSCBkGDoEHQIGiS93Lsu6G/p2Js79mwQyNoEDQIGgQNgkbQIGgQNAgaBM3I5KqqusgJn59vi95QfX9hVQZk/XFT9Pp3XlZ2aDxygKBB0CBoEDSCBkGDoEHQIGjGJD+8OwudsGonodmPqw+eFP0Btw+vWcUd+rL6VfT6vz+8DR1/2PzNdmg8coCgQdAgaBA0ggZBg6BB0CBoRmS6aiejmj0Y2+xH6dmM0qJ92qHxyAGCBkGDoBE0CBoEDYIGQSNoSMP/xkrohCs3mtDxf360ofd4HB/VVmVATpfraD852I8dGo8cIGgQNAgaBI2gQdAgaBA0CJpklmN3mkXs+u1m25W8n7HNikRnLS6wvjm4vnZoEDSCBkGDoEHQIGgEDYIGQYOgIV3eLEdp9XwWOn59dt6NaYHr+SwH/x87NAgaBA2CRtAgaBA0CBoEjaBB0HB5/gHLjITfSubOagAAAABJRU5ErkJggg==","hp":"5","ar":"5","en":"180","cr":"5","hd":"4","w":"休眠的毒泡泡泵","t":"毒盾","sk":["毒气炸弹","元素药剂","蜜汁饮剂"],"u":"5000 宝石"},{"n":"工程师","i":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAYAAAA9zQYyAAAC7UlEQVR42u3dv2oUQRzA8VlZsiAkcJdAhAOx1CgnIh6xsBSu8AF8m7yHT+ADWBxYSsDEQjzin1KsFC4XMJBChPMJLH6a4XYyn089t5DdL8MUPyZN13WpZMPxJLR+OT9epYoMx5Mm+H6K/nuvJbhCBI2gQdAgaBA0ggZBg6BB0CBoatTknuW48WQaWv/9zSzrrMV09qWqDzyb3s76/O27z0KzIqcfX9mhQdAIGgQNggZBg6ARNAgaBA2Chr9rU89mM3LPWnx9kff52/cfhdaffniX+jS7cn60GVp/eDBa9Wn2ww6NIwcIGgQNgkbQIGgQNAgaBI2gIdV3L0fW2YzcsxYp82xGbrlnP3K/n8ODUbhROzSOHCBoEDQIGgSNoEHQIGgQNAiairTD8ST0g+X8uKoX1LfZidps3Xpsh8aRAwQNggZBg6ARNAgaBA2CBkGTKruXo6p7NkhX+h4POzSOHCBoEDQIGkGDoEHQIGgQNIKGwrVeQVrrrIJ7P+zQIGgEDYIGQYOgQdAIGgQNggZBQ/qPWY7zo81kNiOZ/bBDg6BB0AgaBA2CBkGDoBE0CBoEDakPsxzRWYLFt/eh9Ts3H6SSZzNSZfd+RL+vHRoEjaBB0CBoEDQIGkGDoEHQIGhIRf2PldyzAX2bLSl9dsIODYIGQSNoEDQIGgQNgkbQIGgQNFyqZjB6GPrBxeJkFVn/8ukw9PzxnS1fpSDzzz9D65+/XobWX9+519ihceQAQYOgQdAgaAQNggZBg6BB0FSkvVicpJJnA8x+rPf95xbt0w6NIwcIGgQNgkbQIGgQNAgaBI2goXBN13WhH+zvboTWv/3xK+s9HqxX9J6N/d2NJtiPHRpHDhA0CBoEDYJG0CBoEDQIGgRNMstxeXLPfkTVNisSnbX4h++bdTbDDo0jBwgaBA2CBkEjaBA0CBoEDYImmeUoyt6gDa3/dPZ7VdMH3hu0TfD92KFB0CBoEDSCBkGDoEHQIGgEDYKG9fkD022Kl44KIxMAAAAASUVORK5CYII=","hp":"5","ar":"5","en":"180","cr":"5","hd":"3","w":"欠时代冲锋枪","t":"火盾","sk":["工程炮台","机甲武装","迎击炮台"],"u":"5 元"},{"n":"吸血鬼","i":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAYAAAA9zQYyAAAC9UlEQVR42u3doXITQRjA8W+TMDedCGZAlZkYHqAYShUKi+MZkOiiEFVUI3kGHBaFKlW8ACaiCoHIZE5kwxMgvk4PNuzvp6/t3t2/Oyu+ScowDHHIsusfx3EfHRmGoSSfz0Hf7yzgPyJoBA2CBkGDoBE0CBoEDYIGQdOjMvUsx9HRUer67XY76azFarXq6gWv1+up329Jvl87NAgaQYOgQdAgaBA0ggZBg6BB0BB3N8sx9WxGb7MW0dmsyNSzH3ZoHDlA0CBoEDSCBkGDoEHQIGgEDdHf53KYzSD+4ueEFDs0jhwgaBA0CBoEjaBB0CBoEDQImo4sZrNc07XWpm7g7OxFU+u5uvrS1fon33GTfdqhceQAQYOgQdAIGgQNggZBg6ARNBy4Ra019Tkby+UyWprNODl52tQDbW090djsR7afzWazt0PjyAGCBkGDoEHQCBoEDYIGQYOg6ciitxs+P3+duv7y8qP126FB0CBoEDSCBkGDoEHQIGgEDYIGQYOgETQIGgQNggZBI2gQNAgaBA2Cpj9lGIbUd1i8HJ+k/sBp3LR1w5fvunrB+/OLptZzHcep6z8P3+3QOHKAoEHQIGgQNIIGQYOgQdAgaMJ3rITZhmhz9qO12Qw7NAgaBI2gQdAgaBA0CBpBg6BB0HCnyqN7D1I/8HO26epzPN7Guqn1vI9V9PQ5Gw/rstihceQAQYOgQdAgaAQNggZBg6BB0ERf37GS/ZlJZzmyPsW3ph7o9ep56vrT9dem1v8qnk36+7OzHBFhlgNHDhA0CBoEDYJG0CBoEDQIGgRNmOX4s+Pd/dT1N/NfqdmPcRwP+oF+iMep69/Ej4O+31v0U5L92KFx5ABBg6BB0CBoBA2CBkGDoEHQhFmOu7Pb7VLXz+fz/ZTrOfRZkZh41uIW77ck368dGgSNoEHQIGgQNAgaQYOgQdAgaIh/N8sxtVpr7j94Ntv39IJrrSX5fNoKtBQ7NI4cIGgQNAgaBI2gQdAgaBA0CJqe/AZu6XuOUR5c1QAAAABJRU5ErkJggg==","hp":"3","ar":"4","en":"120","cr":"5","hd":"3","w":"鲜血酒杯","t":"击败回血","sk":["蝙蝠突袭","异界旋涡","不朽之躯"],"u":"5 元"},{"n":"圣骑士","i":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAYAAAA9zQYyAAAFlElEQVR42u3dz28UVQDA8W8p7fQntoUUWkBqBdESEjEkDQdjYgIe9LAbLt68GG8evPEncPNqjEdjvJguJh7kZkxsSozBaKsgrW2ABZpSsC20U7rWw3aNenpT9tnd7Pdz6R5mh9mZbx5t3tuZJhpIkiRjWy9zDfKRCwBpmuYb5RrvQjJoyaAlg5YMWgYtGbRk0JJBSwatxrOb2puejjYtfXDoxABAS0sSZf8dTX8A0L/r96Dt5/98DoDHm89EOZ4nT9IBgNuzk9HOaZqmBUdoqVFGaGAs1o5HTr0OwNCxV6Lsf6j5KgBvJB8Fbf91+hYAs6WXoxzP7G8/jG6N0GMRr1eTI7Rk0JJBy6Alg5YMWjJoyaBl0BLOFPKfdRkXtl6Ohr7nxJlzwftvb+sCoLfnYND2/QPDUU9me2cJgMNHVsO2nytvz1Kc46l83rP594O2f/DwNgCrayvB/8bk+OUss5ATAGmaXnSElmpgLcdo1hu77BscCt55V2cfAIMHjtfGyWzZBKC7ZyNs++Jm1OPp6OoBwteutN7tBGDl0WKWfybn79CSQUsGLYOWDFoyaMmgJYOWQUsGLVE/U9//uAnMWJaFRlmms194/oxXZYdsawnB+fBNF4qzOYDJ8cuhc/55yHYzG0do+SuHZNCSQUsGLYOWDFoyaMmgJYMWTn1XV1vS9a9vZ1fbntaHABzpvlETJ/NI93TU7WObWz4KwNJ6D1m/eR9iJVlwhJZqZoTu6z0Y9b4ZlZH53ZEP6/Lknz38ZU0dzydTHwDw0/3TxFjQtL78yBFaMmgZtGTQkkFLBi0ZtAxaMmipVjQlSRL8jIze/YcGAAaHR4KemfLiyKsA9O09FHxAWWb9fpl5AMDnX93wSlbB22+W13K8NNxL1tnFEIv3bwHw69S3QdsXZ6YmAB7cu3XHEVo06lqO4GdkNDfvznTjmNa2jswHdHLv98Hbzlwr/7z0nReyGt45N711DeLsv9JDaD/35q6P4u/Q8o9CyaAlg5YMWjJoGbRk0JJBSwYtsaO3MVB9uTndDsBUstsRWjJoyaAlg5ZBSwYtGbRk0JJBy6AlnPretuWH4Ye0umd/+UXudLwDKhRq6wTlctF23X70KgDdPfPhb3rsCC01zghdWSATYuFY+c5MjH0W74CammrrBI2NRdv1vh/zAByevxT+pqIjtGTQkkHLoCWDlgxaMmjJoGXQEs4U/t+uXCn//DTfOFcsH++zLpwqr+W42d+OI7TkCP2U7mw9HKkw3ThXLOLqv9Xu8jNQllu90Yxk0JJBSwYtg5YMWjJoyaAlg5ZBSzj1XVa8ey37m056UerJ9elxR2jJoCWDlkFLBi0ZtGTQkkHLoCWDltj5qe/grxGXShsDAAvF2dGQ7ff09QPQ2tYRfEA/Lz0bvO3CrmYAho+3eCWrYGHXk61rUIqy//W18gNZlhbnQ3ub2Hp5xxFaDSnTA0SSJKk8ginoQR8nzpwDYN/gUJSD7+rsA2DwwHGvJNVbTLbyaDHO/wDFWQAmxy+HviUPkKZpwRFa/lEoGbRk0JJBSwYtg5YMWjJoCe/g/7e1tRVgm7dLCFRrs5AxP2vlfDpCS47QT2+jtA7EW3tQixrpszpCy6A9BTJoyaAlg5YMWgYtGbRk0JJBS1T/NgZZJUlSud1BLvQ9r51/z6tSR7754uMsmxcA0jTNO0JLBi2DlgxaMmjJoCWDlkFLBi0ZtETdfOt7gux3ec/FOpjtPPOlnmV9psk2FWL24AgtXJxUQ5Ik2Yy179jPfKk123imSWZpmjb5O7Rk0JJBy6Alg5YMWjJoyaBl0BKu5aiGaF9xL85MXQC4N3d9tBEubqm0UVk7cdERWsK1HDVtOze+qXPRb+ziCC0ZtGTQMmjJoCWDlgxaMmgZtGTQ0s77C3VXGtPdNRUYAAAAAElFTkSuQmCC","hp":"1","ar":"8","en":"120","cr":"0","hd":"4","w":"神圣连枷","t":"破甲冲击","sk":["能量护盾","神化","爆裂飞盾"],"u":"5 元"},{"n":"精灵","i":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAYAAAA9zQYyAAADMElEQVR42u3du2sUQRzA8Vk9uEa8wyCo+IqmEV8bjIIYiI2doI1gEStrwcLWytZCsE6XQrDxwM5CRUXwwZ0vbNQUigYkkkhKNf4Hwg8yeut8PvXc3d7tN8NAhtmq3W6nJpuc6IbGP3y2uJIKMjnRrYK/T6O/75oE/xFBI2gQNAgaBI2gQdAgaBA0CJoSVbn3cpw+sTE0/tadr1n3Wiy9OF7UDe4cvJf7/lbB+2uGBkEjaBA0CBoEDYJG0CBoEDQIGtLq7eXIvTejtL0WqbC9Irn3fpihseQAQYOgQdAIGgQNggZBg6ARNKTyzuWwN4P0F88JqczQWHKAoEHQIGgQNIIGQYOgQdAgaArSOrynFXrB07c/huoLDG6OD9X11Gf6RV1/btE+zdBYcoCgQdAgaAQNggZBg6BB0AgaUvPP5Qids/F6thv6gG3765Rzb8OBo6Pu4ip6+Xgu5dz78fHVIDR+3/SiGRpLDhA0CBoEDYJG0CBoEDQIGgRNSVqlfeFjXw6Fxj/a/Nz1m6FB0CBoEDSCBkGDoEHQIGgEDYIGQYOgETQIGgQNggZBI2gQNAgaBA2CJnnGSlrlZ6xEXX7vb6xJruz+lfX9PWMFSw4QNAgaBA2CRtAgaBA0CBoETfKMlT86d3cq6wXt3P7AXWmQ3D2k1DNDY8kBggZBg6BB0AgaBA2CBkGDoClJNbJjS+gFy/MLoXM87l9fG3r/i4OT7kqDXKtvh8ZPXfgZGr9u00hlhsaSAwQNggZBg6ARNAgaBA2CBkFTkNby/ELWD4juzYjuDThSbx2qH3TXdCc0/sPs0lBd/5PBp8x7b3rRvUNmaCw5QNAgaBA0CBpBg6BB0CBoEDQlqdrtdugF3dHYOR6Lc59D53iMnz+VhukcibNX94bGr+9sCI3/vvQtNP7GpTdpmM456c/0ov1UwX7M0FhygKBB0CBoEDSCBkGDoEHQIGhK0oq+IPq/9ej/7vszvZWs3zj4zJemi+61iMq9N8MMjSUHCBoEDYIGQSNoEDQIGgQNgiY5l6NR6rHY+MG7tFLSDa7HUhX8fczQIGgQNAgaQYOgQdAgaBA0ggZBw7/zG/inh8aq9jpsAAAAAElFTkSuQmCC","hp":"5","ar":"4","en":"180","cr":"5","hd":"4","w":"古老的弓","t":"蓄力加快","sk":["专注射击","箭雨","守护精灵"],"u":"12000 宝石"},{"n":"狼人","i":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAYAAAA9zQYyAAADXUlEQVR42u3dP2sUQRyA4V052IAgaCoFI0fAP4WFIAYDgqmUGFKJVhZilc4qSEgjSBArrVKJhZWWIQlaKQiRiGBhoaY5zIEIEouAkgPl/Ay/kOFm3eep5za3My/DQoa9sqqqIrF+yotfPnu0jIx/8b7bLxokw/kpU158XwH/EUEjaBA0CBoEjaBB0CBoEDQImiZq5faFlu9NhsZPza/2U16/7lLPz9T8qh0aBA2CRtAgaBA0CBoEjaBB0CBoKAZ3luN0+1Bo/MfOzyKnsx9Nk9v8pO7HDo1HDhA0CBoEjaBB0CBoEDQIGkFDzZW7+I2VrN6DMbv4KjT+wcxEoxY4t/nZxXs8Sjs0HjlA0CBoEDQIGkGDoEHQIGgQNA3SGhkeCn1gc2snqxuInj04P3UpNP7ClTtZ3e+blfux+al5oNE+7dB45ABBg6BB0AgaBA2CBkGDoBE0FPV/L0foPRtz0+3QHxg/dyrpDUTPZqQWPfsRPZuR2tvll0mvv/buU2j8wlLHDo1HDhA0CBoEDYJG0CBoEDQIGgRNk7RS/4Ho/+5Tn/2IuvakFxp/+OrdpNd/frPKan6i62uHBkEjaBA0CBoEDYJG0CBoEDQIGorBnuXYPhYav/7jYmj8ytrBpN//+Im8Fmx+Le31N4Lz/3f7d2j8+IGvdmgQNIIGQYOgQdAgaAQNggZBg6Ch2LuzHE8//AmNHx1NewMPb11Pev3bj59ltWCp73dy9lHS60f7sUPjkQMEDYIGQYOgETQIGgQNggZBUzjLUSu5nbWo+/1ufPluhwZBg6BB0AgaBA2CBkGDoBE0CBoGp1VVVRn5QLfb7UfG3zgTOy6ybk1qJfqbKa+73dD4aJ92aDxygKBB0CBoBA2CBkGDoEHQCBpqrtXr9bL6QmOdxdgHOrHh6+2ZRi1wdD7HMvv+0T7t0HjkAEGDoEHQCBoEDYIGQYOgETTUXFlVVegDJ4/sD43//O1X6D0ec9Ntq1IjC0udaD9lsB87NB45QNAgaBA0CBpBg6BB0CBoEDSFsxx7J/XZj6imnRWJnrXYxfomPZthh8YjBwgaBA2CBkEjaBA0CBoEDYKmcJajVkaGh0LjN7d2+k1a4JHhoTI4P3ZoEDQIGgSNoEHQIGgQNAgaQYOgYXD+Aemqly5jjstXAAAAAElFTkSuQmCC","hp":"11","ar":"1","en":"120","cr":"10","hd":"5","w":"灼热爪刃","t":"刺盾","sk":["狂化","嗜血斩击","吞噬"],"u":"10 元"},{"n":"牧师","i":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAYAAAA9zQYyAAADUklEQVR42u3dvUtWURzA8XNMeJyiJbAhHkhzeDRFHsF0CKKXIYimNuemlob6JxxamprdmioIelsaeoEkEnUwDaQhoaU1om7/QfADD9zr+Xzme3nu9X45HPDHvbnX66UuW1wYho7/8HG9SRVZXBjm4N+n0/c7kuAIETSCBkGDoEHQCBoEDYIGQYOgqVEuPctx7eqV0PHPXrwsOmvxdeNTVQ/4zOx86eebg8/XCg2CRtAgaBA0CBoEjaBB0CBoEDSkw5vlKD2bUdusRapsVqT07IcVGlsOEDQIGgSNoEHQIGgQNAgaQUOq770cVc1mjO9Pt+p6DvpbqbL3hGQrNLYcIGgQNAgaBI2gQdAgaBA0CJqKjJ4/+zd0wvsvI1XNWvzYb9p1v2m6qlmRaJ9WaGw5QNAgaBA0ggZBg6BB0CBoBA2p++/lCA0r7D/4FfqBPxe2U8nZjOisxeb31aoe8Mypu6HjT/Zz0dmPY28GoeP7t3tWaGw5QNAgaBA0CBpBg6BB0CBoEDQ1GS39A9H/3afgLEF0NmNm+XhVD3jzbezvc7F/r+zztUKDoBE0CBoEDYIGQSNoEDQIGgQN6TBnOZ7/fhI6/vKlydgPBN/LEZ3NWD1xPXT83Z9PW/XAwte/HLz+2CdNwu9defV6N3jHN63Q2HKAoEHQIGgQNIIGQYOgQdAgaAQNggZBg6BB0AgaBA2CBkGDoBE0CBrSUfzGStu07T0btV2/FRoEjaBB0CBoEDQIGkGDoEHQIGj4r3xuMB86YWdvu4kc//D+o1T0mywtMx78RsxBf6vT9xv9ZsqtO7FvpkxNDLIVGlsOEDQIGgQNgkbQIGgQNAgaBE1FRnf2tlOXZwOiViZvpC7PfkSt7T7udKDRPq3Q2HKAoEHQIGgEDYIGQYOgQdAIGjou93q90AnDuaXQ8euf3xV9j0dps99WWnU9G6fXWnU90fdsDOeWcrAfKzS2HCBoEDQIGgSNoEHQIGgQNAiamuSxsbHQCU3TtGr2I6r0rEh09qP0bEZ01iKq9GxGztkKjS0HCBoEDYIGQSNoEDQIGgQNgiaZ5Tg80dmPqKmJQQp+s6Op6QFPTQxyyW+ahIMLzmZYobHlAEGDoEHQIGgEDYIGQYOgQdBU5h+nYZoS6y7sDAAAAABJRU5ErkJggg==","hp":"3","ar":"5","en":"200","cr":"0","hd":"3","w":"木制十字架","t":"恢复强化","sk":["恢复法阵","祈祷","月影之息"],"u":"12000 宝石"},{"n":"德鲁伊","i":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAYAAAA9zQYyAAADtUlEQVR42u3dz4tNYRjA8ffo5nBnwkjm0pAIDY0oZIMSsbKwsyMbS6QsbGyVsLQgsmBnp4gUUkKRaUxSEsqP1JXMmMVw/QfqkTfnzvl81u8599x7vr2dxdM9RVmWKaiTMlo5r6eIrB+f0Rc6/7v377Nef9UsGhgI/Z7NiXbo/C+/jOX+PUPXPy3BFCJoBA2CBkGDoBE0CBoEDYIGQVNHjZR5NuPCnjWh9QeuPQ9ez1ho9bHDR0LrN29cV6kbdv/R09D6k2dOV+3+ppyzQ3ZoPHKAoEHQIGgEDYIGQYOgQdAIGlL3z3KE7B3cETziU6rSLEF/xWYzoqKzJSvyz1pk7efq6C07NB45QNAgaBA0CBpBg6BB0CBoEDR1Uizqa4UO+Dze7uSd/YjZPph3VuT2aH9o/dGHB0PrT20619XfNyo6mzG/2ecdK3jkAEGDoEHQIGgEDYIGQYOgQdDUSaOc2xM7YrwdWr5411Bo/dsbwynn7EF0FiI6m3H+7r3Q+je7v8R+/1epUrMZ0fubgrMc0T7t0HjkAEGDoEHQCBoEDYIGQYOgETR0uaIsy9D/bBw7fCTlfCdI2JORrKe/vvVHaP2zB/eyXs/xyZ15f8/1q7Oe/v6jp6H1J8+ctkPjkQMEDYIGQYOgETQIGgQNggZBUyeNyl1RcDZjaNvCrJczFD1gy7KuDmL4zkilZj/s0HjkAEGDoEHQIGgEDYIGQYOgQdAksxxT2sXes6H1+78fcv12aBA0CBoEjaBB0CBoEDQIGkGDoCFNlVmO6Ds1Nk+b7q50kej9tUODoBE0CBoEDYIGQSNoEDQIGgQNf1SUZdmJHDBr59LQByxdMDO0ftOqV+5KF3n4YnnW8z+7NGKHxiMHCBoEDYIGQSNoEDQIGgQNgqZOimZrduiAn+2J0OzH2n2rs34Bsx9pSs9m9LaahR0ajxwgaBA0CBoEjaBB0CBoEDQImhpp/GxPZP2A1x9+ZD3/iYmVofW7Lj0Orb+xb0Otzn+lPVapQL9/HLdD45EDBA2CBkGDoBE0CBoEDYIGQVMnjfAB/T2h/0n4dvN11v/xOJF+hdYvfHw5dv4Z9Tp/9J040f/ZiPYz+WnMDo1HDhA0CBoEDYJG0CBoEDQIGgRNnRRlWWb9gDlLZoXWf33zrZPzenK/86VqorMWf3F/i+D9tUODoBE0CBoEDYIGQSNoEDQIGgQN6f/NcuTW22qm4Ds7OnW6wb2tZpHznSZ2aBA0CBpBg6BB0CBoEDSCBkGDoOGf+g3RULcttWvdWwAAAABJRU5ErkJggg==","hp":"6","ar":"3","en":"130","cr":"5","hd":"5","w":"嘎嘣脆的骨头","t":"随从强化","sk":["霜烬狼袭","剧毒藤蔓","召唤巨熊"],"u":"10 元"},{"n":"机器人","i":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAYAAAA9zQYyAAAC8ElEQVR42u3dMYoTURzA4RkNDBuSuAsWcwKbQCCRkM5aPIZbbOcVxGNYrMcQayvDYAKBNHqBFMKuyRKwkNiJjcJf88iM8331m5B578djisdMXhRF1mRlWYbGbzabQ9YiZVnmwflp9P3ey+A/ImgEDYIGQYOgETQIGgQNggZB00Z56rMcg4vz0PjtzW3SsxbPLy9btcBvrq9Tr28eXF87NAgaQYOgQdAgaBA0ggZBg6BB0JAd7yxH6rMZw+kk9Puz0TjpBI2n01ot2LKqkv7+fLUMjV9Xi1qd/bBD45EDBA2CBkEjaBA0CBoEDYJG0NBwnegFTT+bwWnnf10tou9dye3QeOQAQYOgQdAgaAQNggZBg6BB0LRIp9vvhS7Y7+5aNUGp34PBn0X7tEPjkQMEDYIGQSNoEDQIGgQNgkbQkDX/GytJ37OR2vzt96S/P3t23/2eUPQbLnZoPHKAoEHQIGgEDYIGQYOgQdAIGgQNggZBg6ARNAgaBA2CBkEjaBA0CBqyhryXYzYam2V+mq+WmfdygKARNAgaBA2CBkEjaBA0CBoEDb/ViV7w4uxb7ILPH0LDn05GofGvdt2kE/Syv6/VgtXtft8tVqHxs7PY/7myQ+ORAwQNggZBg6ARNAgaBA2CBkGTOcvRJHU7a+F+7dAgaBA0ggZBg6BB0CBoBA2CBkHDP+g8etDNIxdcvV+Hvsny+snQLPNrP6Hx0T7t0HjkAEGDoEHQCBoEDYIGQYOgETQ0XOfT13q95yH6zY7oN1k47vynFu3TDo1HDhA0CBoEjaBB0CBoEDQIGkFDw+VFUYQuePxwEBr/8cs29B6P4XRiVRpkXS2i/eTBfuzQeOQAQYOgQdAgaAQNggZBg6BB0GTOchzP4OI8NH57c3tI+X/adlYketbiL9Y3D66vHRoEjaBB0CBoEDQIGkGDoEHQIGjITneWI7Vuvxcav9/dHdq0wN1+Lw/Ojx0aBA2CBkEjaBA0CBoEDYJG0CBoOJ0fH/B+rNAAbHYAAAAASUVORK5CYII=","hp":"3","ar":"6","en":"180","cr":"0","hd":"3","w":"卫星浮游炮","t":"激光加粗","sk":["电能过载","无人机集群","电磁脉冲"],"u":"零件修复"},{"n":"狂战士","i":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAYAAAA9zQYyAAADRklEQVR42u3dsWoUURSA4TMSmE2VLRfJphGXNNuJICQIIaCIgbyFTTqJ5BGCQWxsfI6IqIQFURAs3SakTIKkjFW0Wp8gxZG9ZMb5vvrucnfn5zLFYabq9XpR0mw2K/r9w8V+av3Z1WXZDTXMcLFfJf+fVv/eWwH/EUEjaBA0CBoEjaBB0CBoEDQImi6qsrMc2dmM9aVBav2XXxdFZy12Rxup9Zt1r1EX7OjP79T6g5NJ0f2sLw2q5PV1QoOgETQIGgQNggZBI2gQNAgaBA3Xq+q6jibNZnwcP4mSsw1ZbZ/lKP17H03fN2r2wwmNWw4QNAgaBI2gQdAgaBA0CBpBQ3RsliMiis5mRMNmIdo+y9G0/WdnPyKickLjlgMEDYIGQYOgETQIGgQNggZB0yELw8V+6gNnV5fR5tmD7PeX3n/XZkuysn06oXHLAYIGQYOgETQIGgQNggZBI2iI9j+XI/Wcjd3RRjRptuHh1v1G/aGfD793av+lr+/BycQJjVsOEDQIGgQNgkbQIGgQNAgaBE2XLDRtQ9nZhvHG7dT6by8OU+sfvNxK7me76P9Tev8RydmSTz+c0CBoEDSCBkGDoEHQIGgEDYIGQUO0Z5Yj+xyGneRsRlZ2tqH07ET52YwoOhvzJvkcDyc0CBpBg6BB0CBoEDSCBkGDoEHQEHN9x8q753vRpHd2rO4/Tq0fbD5Lrb84etuoC1Z6/8d7H6JJ78R5+mrfCY1bDhA0CBoEDYJG0CBoEDQIGgRNeC7H/Oy83i46S8DNyl7f6eSnExoEjaBB0CBoEDQIGkGDoEHQIGi4XnXvzt3UB6bnp0Wf4zEu/I4V5is7m5F9zsZ4eaVyQuOWAwQNggZBg6ARNAgaBA2CBkHTIQvT89No82xAVtdmRUr/n8X3n+zTCY1bDhA0CBoEjaBB0CBoEDQIGkFDy1V1Xac+sDZaTa3/enJc9Dke3KzsczbWRqtVsh8nNG45QNAgaBA0CBpBg6BB0CBoEDRhlmN+Ss9+ZHVtViQ7a/EP17fobIYTGrccIGgQNAgaBI2gQdAgaBA0CJowy9Eq4+WVSL6zY9alCzxeXqlKvtPECQ2CBkEjaBA0CBoEDYJG0CBoEDTM1V+NXLZ/aONJvQAAAABJRU5ErkJggg==","hp":"9","ar":"3","en":"150","cr":"5","hd":"5","w":"拳套","t":"攻速加快","sk":["狂暴","散打","跳跃"],"u":"10 元"},{"n":"死灵法师","i":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAYAAAA9zQYyAAADT0lEQVR42u3cv2oUURTA4TMSshNiWAkorCGE+KeIJOgWVkJIm1rQR7CwsbDyAawsbCx8BAU7IW0IWFmIJJBGDSHEBYXgouJqMz6BxYEdMuN+X3037M79cbmQwxRlWVbRIPPne0Vm/Y9vw9Tf//3nZ6N+b90607Op53n2XDf190++Dhr1PM8E/EcEjaBB0CBoEDSCBkGDoEHQIGgmUZGd5di8c6/WL7T18nlqfVXlRgkWemup9YtLG43asKPD7dT648FuLogiNfrRuB6c0LhygKBB0CBoBA2CBkGDoEHQCBparrh6rZ/6wNGn/UbNfrzfeRNtns2Ihs1+XF+/FU2azVi8tFI4oXHlAEGDoEHQIGgEDYIGQYOgQdCE93JEW2YzssxyjFfTZj+c0LhygKBB0CBoBA2CBkGDoEHQCBpabqppX+jCxW5q/ZfPQ7t4is/fCQ2CBkEjaBA0CBoEDYJG0CBoEDSM1VRVpV7LEYMPe6n1vSurta6P2LOLMb7ZjPzzj1r7yfbphMaVAwQNggZBI2gQNAgaBA2CRtAQE/Zejvx7MMxatEl21qL+fpzQuHKAoEHQIGgQNIIGQYOgQdAgaMIsR7Tnf/eb9x+k1m89e5pav7i00agNOzrcbtTzcUKDoEHQCBoEDYIGQYOgETQIGgQN0apZjqbNQmRnG5pmNW60er+ysyhOaFw5QNAgaBA0CBpBg6BB0CBoEDRhlqNV+ivzdnGM9l47oUHQIGgQNIIGQYOgQdAgaAQNgoZTNDU9PVtkPnA82K1igt7jkXb7ILf+1XKrf272PRvHg93U+myfTmhcOUDQIGgQNIIGQYOgQdAgaAQNLVd0Op3sZ1KzHAu9tVp/wOWyTK2/++TRRG3wi4ePU+s/jka1fp/sLEdEmOXAlQMEDYIGQYOgETQIGgQNggZBE2Y5/m2m7KbW/xoNa539yM5yEGOd5cjOZsyU3SLZjxMaVw4QNAgaBA2CRtAgaBA0CBoETZjlGJ+6Zz+y1pdvRp3v8Xi3f5Ja31+Zjzrfs7Fz8Lbu/a11NsMJjSsHCBoEDYIGQSNoEDQIGgQNgibMcrRKt5xLrR+OvleTtMHdcq5IPh8nNAgaBA2CRtAgaBA0CBoEjaBB0HB6/gJqoptINZBMeQAAAABJRU5ErkJggg==","hp":"3","ar":"5","en":"240","cr":"0","hd":"4","w":"瘟疫之杖","t":"子弹减速","sk":["噩梦印记","灾祸之石","亡灵复生"],"u":"10 元"},{"n":"警官","i":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAYAAAA9zQYyAAADcElEQVR42u3dQUsUYRjA8XdMXNRoK0swcj0JgZAHbwV28mD2BbpI0KeIjhF9ig4F0dUouwQdBC9BB0Uh8BCaJURuGeiSkts3CJ7wZXea3+88MzvO/HmZw8NrUavVUpk1hvtDx299bbVThTSG+4vg8yn139uT4D8iaAQNggZBg6ARNAgaBA2CBkFTRUUXznJknbW4f3u8Ui/44fON7A1ZoUHQIGgEDYIGQYOgQdAIGgQNgobUsVmOsaHYPhibu62ums24NBK7/y87rWT24+SMDcX2CdncbVmh8ckBggZBg6BB0AgaBA2CBkGDoKmS3ugJ0dmM+euXQ9d/urztrZTIP7zfds59P6zQ+OQAQYOgQdAIGgQNggZBg6ARNJRc7+BAPXTC/sFe6PjRRmwfjPkUmw34tJV334zoPh65RfcJiT6f6GxG9P2m5djh0T6t0PjkAEGDoEHQCBoEDYIGQYOgETSk8v+PldA+CZMT06EfuHV1J+sfkHuWo2rCsxlBr1ZHQsevrC9ZofHJAYIGQYOgQdAIGgQNggZBg6BJ/sfKyVltXgsdP3d2MfYDjXPe4gkaPf4eOn7xx1zwFz5aoUHQCBoEDYIGQYOgETQIGgQNgobUuVmOqDs3YvtsFHc/h45vPz4fvH6zq55P7vuPXn/xhRUaBA2CRtAgaBA0CBoEjaBB0CBoSB2c5Xj27m3eO3pSz3r5bpvNqNr9W6FB0AgaBA2CBkGDoBE0CBoEDYKGvypqtVo7csLswsVKPaCF2e1S3//LobzXf3+Y9/qPDmtWaHxygKBB0CBoEDSCBkGDoEHQIGiqpBiZOh06obl2FJr9uNf3K3T9qb6UdZYgev3cqnb/0dmMRnFcWKHxyQGCBkGDoEHQCBoEDYIGQYOgqZDe5tpRKvNswOvxmdgJG29SN81ORK//YGwm6/3cDD6f3LbaPVZofHKAoEHQIGgQNIIGQYOgQdAgaFLF/sdK6IQrPb9Dx384PpV1H4/wLEcq92xDVO7ns7K+FO2nCPZjhcYnBwgaBA2CBkEjaBA0CBoEDYImmeU4OblnP6ImJ6Yr9YKjsxZR9TMXQrMZez+/WaFB0AgaBA2CBkGDoBE0CBoEDYKG1LlZjtwGB+qh4/cP9tpVesGDA/Ui+Hys0CBoEDQIGkGDoEHQIGgQNIIGQUPn/AEs/Jj8nuoRtAAAAABJRU5ErkJggg==","hp":"5","ar":"5","en":"180","cr":"5","hd":"4","w":"罪恶克星","t":"连击强化","sk":["转枪","赏金标记","空中支援"],"u":"成就解锁"},{"n":"道士","i":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAYAAAA9zQYyAAADn0lEQVR42u3dTUsVURzA4TNxXywyMpQCxdoUtBAqylVBiyDcBLkXQ+iFFn2AghaBX6BFEEEU7VtEUEELIdtY1CLIVVCiUCi5EAqv1fQNhH94cGyeZ328zp3z4zBwD2eKdrudtrJmK3b9a53VMtVIs9UugvdnS3/fbQn+I4JG0CBoEDQIGkGDoEHQIGgQNHXUyP0Puvf0hsavfF8qc+496O0fDI3/8mA5NL4z1QqNb53uhMbvv9ATGr+0MFdmnt8iOL9WaBA0ggZBg6BB0CBoBA2CBkGDoCFt3F6O1vYdKefejMPDJyt2i5az7s2I6gvuRYmOj5qdmS6D/YT2fnR+/rBC45EDBA2CBkGDoBE0CBoEDYIGQZPs5Ujr/bZe5jwHI6p770DWz+9MzVZqwnJ/35Vv8ynn/P7DOSGFFRqPHCBoEDQIGgSNoEHQIGgQNAiaGil2du9KwXeaZD1nI/dehdyieyHq9n1nZ6ZD45uttr0ceOQAQYOgQdAgaAQNggZBg6BB0NRJI7o3I/c5G7lNHuvL+vnXns1X6npuvFus1P3PfY6HFRqPHCBoEDQIGkGDoEHQIGgQNIKGVLN3rKSKvRMkuhfi0PDBrNfzPPPnh+9Pyrv3Izq/iwtzVmgQNIIGQYOgQdAgaAQNggZBg6Ahbd5ejug7OG6PHE0592bsO3M5NP7ry7uVmrDc1z8ZPofkvRUaBA2CRtAgaBA0CBoEjaBB0CBoSM7loBqcywGCBkEjaBA0CBoEDYJG0CBoEDSkLbWXo2qqds5G3a7fCg2CRtAgaBA0CBoEjaBB0CBoEDSsq9FstYvIHywtzJWR8X39g6ELGr50L+sX/nPnQGj8qflblZqwVwM3YyvW1c+x+38kdj0r50dSsJ/Q+GifVmg8coCgQdAgaAQNggZBg6BB0AgatrjGWmc16z+4fuViaPyTF49D48+dHTWLGyh6/6PzOzYzHRof7dMKjUcOEDQIGgSNoEHQIGgQNAgaQUOq2TtWho+fCJ2TMDYxHjrH49H9hynn3oOe2d+h8Z8+Tldqwl6vxK5/OXh/osYmxrP2M/P2jRUajxwgaBA0CBoEjaBB0CBoEDQImjppFEXop/Xwb+u5935EPR3dXasJju61SJn39kT7sULjkQMEDYIGQYOgETQIGgQNggZBUzNFV1dX6A/KsqzUFxjqjR0t8mHpV1mnCR7qbRTB+2OFBkGDoEHQCBoEDYIGQYOgETQIGjbPX0/7uEC07cbHAAAAAElFTkSuQmCC","hp":"4","ar":"4","en":"180","cr":"5","hd":"4","w":"道剑","t":"武器浮游","sk":["万剑归宗","乾坤大挪移","御剑术"],"u":"10 元"},{"n":"超界者","i":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAYAAAA9zQYyAAADeklEQVR42u3dv0tVYRjA8ff6o2sFKkkRZVNDaFuDQjRESA0V5F4QhINBo1v/gVMEOdh23TMoCod+QA1K3KGhEFoicQgUr0seuWr/gfCAL/fo/Xzmx3vf6/nycoaXcyops2q1upcOsaIoKmX6vbnXE/38sulIcIQIGkGDoEHQIGgEDYIGQYOgQdC0o66yLWiyuVWq9cxUe/Zyrr8+UAvNLzYmsq4n+nvLdvbDDo1bDhA0CBoEjaBB0CBoEDQIGkFDcpajpeY6R7J+/mjfbGw9G8H1bATX0x9bTz3Fzoqkhh0aBA2CBkEjaBA0CBoEDYJG0CBoaKFK2d6xEj078WPjuat4gIb7n6Tgc0JSmZ7jYYfGLQcIGgQNgkbQIGgQNAgaBI2gIbXZWY7o2YzoOz5yP2eDdKTPftihccsBggZBg6ARNAgaBA2CBkEjaEjesbKv+kDsHR/Lr86G5k9duOYqHqD1P19C8+PjdmgQNAgaQYOgQdAgaBA0ggZBg6DhAFWiz9koiiL0BWtf72b9Ac5ypJae5Yg6d2PBDg2CRtAgaBA0CBoEjaBB0CBoEDSkg3suR/RsxstnH0Pz0/NDofmh9D40/273amj+xMKj0Pxe7XvWC/a59jo0P9XxKzT/O8XeiTN172dofvXDzZTz7IcdGrccIGgQNAgaQYOgQdAgaBA0gobUZmc5omczDrunYw9LtZ6xjouH+v+Zux87NG45QNAgaBA0ggZBg6BB0CBoBA2pzd6xMto3G/qC29cfZ/0Bl88MhOaPr5wOzY++uRWaX0qrWX/v5p1vsT8YbITGl/+uZ13/208vQvOLjQk7NG45QNAgaBA0CBpBg6BB0CBoEDTtpBL9g7Kd/bg02Bua79ruDs13b54Mze8UnaH5ZnU7NL/b+y92wY41Q+PLK5upTGcziqKo2KFxywGCBkGDoEHQCBoEDYIGQYOgSd6x0jLT80Ntdgl6gvO9mddzPjQ93G+HBkGDoBE0CBoEDYIGQSNoEDQIGlILn8uRSvYcjytrD0Lzc50jbXWB7+8shebrA7VUpuds2KFxywGCBkGDoEHQCBoEDYIGQYOgSc5ytFT07EfUZHOrrS7wTFdP1s/PfTbDDo1bDhA0CBoEDYJG0CBoEDQIGgRNcpbjSMt9VqRsynbWwg4NgkbQIGgQNAgaBI2gQdAgaBA07Os/skinzF27bgYAAAAASUVORK5CYII=","hp":"1","ar":"4","en":"30","cr":"5","hd":"4","w":"次元之握","t":"维度穿梭","sk":["维度跃迁"],"u":"20000 宝石"},{"n":"古代元素使","i":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAYAAAA9zQYyAAADX0lEQVR42u3dsUtVYRjA4fdGNjXIBbdaXYoUrrW0tURIoLTUFgbiGrhLu9AqUtJWS+gi0tJWQ3hBo8mhxaDBEommim7/QfGKL57TfZ7563LuPb8+DvjynU4Mn8GQfd/OMH3ZMwGCBkGDoEHQCBoEDYIGQYOgETSEv/NHe2YtDg+2Sy9+dG8htf5ofKX0erpjU0PVkB0ajxwgaBA0CBpBg6BB0CBoEDSChpY7Gw2bzaietdhY3yz9/PuXmnU91b9nd2xq0KTZDzs0HjlA0CBoEDSCBkGDoEHQIGgEDTF8sxytns2Ym19Krb95bSS1/u3TH6n1+0/Opda/evez9PecmZ2OyvtbPfthh8YjBwgaBA2CRtAgaBA0CBoEjaAhnMsR//NsxtbjidwX+HY1tz75+bce7pb+PlE8+2GHBkEjaBA0CBoEDYJG0CBoEDQIGuJfsxyl52y0fTZjZ+d9av3k5JXSz99q+exH9Tkedmg8coCgQdAgaAQNggZBg6BB0AgaWq4TxbMc3bGpaPNsxsUL5xt1w/Y/fY/K2ZLs7Ef2nS/V/dih8cgBggZBg6ARNAgaBA2CBkEjaIghe8dK9pyN329yf4vvPPiVWj9IXn92tuHrl4+NumHZ6896/iI3mzH6OXd/nyX7sUPjkQMEDYIGQYOgETQIGgQNggZBE2Y5TvZ/zPXt2nM5YrjO5ah+58u9uyPJczly93dt9bYdGgSNoEHQIGgQNAgaQYOgQdAgaIjTm+VYW32UWj83vxSV7wSpfidLNOxcjup3pmTvrx0aBI2gQdAgaBA0CBpBg6BB0CBo+KvOMf7NoEl/68/OfqTP/UjOflRr+2xG9n5lG7VD45EDBA2CBkEjaBA0CBoEDYJG0BDO5ThRM7PTpeu7Y1NROTsx/vpOav3ejZdROZtxeLBder821jft0CBoEDSCBkGDoEHQIGgEDYIGQUOc6rkcUXmOR6/XS3348vJ8av3E5V7plx3dW0itPxpfKb2e3Q/91PrFxdXU+n6/36jm7NB45ABBg6BB0AgaBA2CBkGDoBE0hFmOOM3Zj6zsrEhWdrYkOzuRdYxZi1Y3ZIfGIwcIGgQNgkbQIGgQNAgaBI2gIcxytM3APbZDg6BB0CBoEDSCBkGDoEHQCNpPgKChof4APN24V+UH4W4AAAAASUVORK5CYII=","hp":"3","ar":"4","en":"300","cr":"5","hd":"4","w":"元能之相","t":"元能掌握","sk":["元素亲和"],"u":"20000 宝石"},{"n":"枭首者","i":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAYAAAA9zQYyAAAEkElEQVR42u3dQWscdRzH4ZndSSaSNNna2CTWtjZWQayIQsGrR2/1JB5VKIjvwBfgWxAKxWPxpOBF34CIgqIGBZtGpdbYkhI1iSTZzI7vQPiWDnXd5zn/svx355NhYP7MlDN1XSQWer1ofr9to/my6NZ+my0oXU8633Y8P1OWnf6k97CeaP7P0Sia7xXwPyJoBA2CBkGDoBE0CBoEDYIGQTOJqrrbW/3FbLj3Y280irYH9MP1LFRVp//xb75yFM1f/TBbzyhcz7Bpot+zyY9vFFAT7u1J+3SGxiUHCBoEDYJG0CBoEDQIGgSNoGHMVekf9MN76034HIxTU1PR58+F65lO58Pf56ULw2j+s4+zQ3AYruewn+122Q33Wtw9OmrDfrIDEK7HGRqXHCBoEDQIGkGDoEHQIGgQNIKGMVelT+VIn5uR7s14Mtx7sBLOn3s8e/LE+QvZczZODbLf8+1L2XrW17K9Hz/9nM1vNk2nwd0aDtN33JTO0LjkAEGDoEHQIGgEDYIGQYOgQdBMkKoN/yB9p0n63Izl8J0sF1ezb7C0kq1/aSn7/JOns70QuxvhO0e2s/Uv9rLP/+JG9vtvjkad9tM4Q+OSAwQNggZBg6ARNAgaBA2CBkEzWaqD8B0o81XV6b37s+eyvQGPLGd7FQaL2fzsIFtP/VT2fQfr2W6F/a1++o6b7PcfZXtvvr0eBhc+R+Xv8B0uztC45ABBg6BB0AgaBA2CBkGDoBE0jLkq/YO24+cqnHlmGM2fWM4+fz7cm7H83GGnB+Dh89n3HYWfX97K9k6cOR4e3+v9TvtxhsYlBwgaBA2CBkEjaBA0CBoEDYJmwpQzdR3dXn/3cnY3/sWns90HJ+ayL3AsnX+2nagDvPNd9pyNnd3s8++G85//kJ1D37lSOkPjkgMEDYIGQYOgETQIGgQNggZBM0nKOtzLUYfvyJgts3vxb13KnuRxdinbm7F4PJu/+ELT6TtWDn7M5r/8Kvv9t7az3/+X29n8ex9l69kL3/ly0DTO0LjkAEGDoEHQIGgEDYIGQYOgQdAU3rFS3Ld3pqT37j/9JttL8MSj2XoeO5nNr9/J9iq8WhxF8x98kh2C2+HejF/vZPM3fis7Pb5N4QwNgkbQIGgQNAgaBI2gQdAgaBA0/IuqLIro5v1R00Q379+Yfj5a0GvbN6P5mWPDaL6ezXYTTD2UzTffH0bzL+9PR/PDvWxvycFONr+/PRXNX+ufjuavHH4dzad9OkPjkgMEDYIGQSNoEDQIGgQNgkbQMOaq9j+2oGt/ZXsDirVs/PVio9P1Hy5keyeGW+HejN+z+ffXVsc60NYZGpccIGgQNAgaBI2gQdAgaBA0CJrJUtZ1Hf3Bam8QzW+M/ohux19On+Mxf9NRLB7cXpr0ORurvUEZ9uMMjUsOEDQIGgQNgkbQIGgQNAgaBE1hL8f90/Xej1S6V2TcpXst7uH4dro3wxkalxwgaBA0CBoEjaBB0CBoEDQImsJejrGyUs5F85vtbjtJB3ilnCvD38cZGgQNggZBI2gQNAgaBA2CRtAgaHhw/gGQYe3TjxNu3wAAAABJRU5ErkJggg==","hp":"6","ar":"3","en":"180","cr":"5","hd":"4","w":"平底锅","t":"巨枭魔宠","sk":["斯巴达飞踢"],"u":"细胞 ×999"},{"n":"超时空忍者","i":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAYAAAA9zQYyAAADeUlEQVR42u3dT0sUYRzA8WdEWISCyCwqlmhpkRZKChQPmiWGmB3z1CHq0ovolXQpJDzl0T9IIpgdosCjEYYFeyovQYHspe0VdPjFDsw4n8/5mXVnnq8PD/gwZilntVotekk30TOzc/NZZPzG+mro8zudTqHut8+Uc5wIGkGDoEHQIGgEDYIGQYOgQdBUUX/Zb2Blazc0vlEfqtQEt5r1bpXOflihseUAQYOgQdAIGgQNggZBg6ARNJRclnJ+z8bo2Hho/McP70NnD/b227k+oIP2YaEmLO+zKK1mPZX57IcVGlsOEDQIGgSNoEHQIGgQNAgaQUPJZdGzGbNz8yn4t/tSn814+vBRoSbs+dJicvbDCo0tBwgaBA2CBkEjaBA0CBoEDYLm2MrODMb+Fv/r9w9nM0qk7Gc/Tp44m1mhseUAQYOgQdAgaAQNggZBg6BB0FRI/8iN66ELvn75nsp8NqN+6XalJjj6fPI++3Hx/LXQ+MtXzlmhseUAQYOgQdAgaAQNggZBg6BB0KSK/Y+VUr9n40GjFRr/8lSxJuDxz5Tr949+/vLBXirzezys0NhygKBB0CBoBA2CBkGDoEHQCBpKrj/vHxA9m7Hw7WrsBzRMYi9Fn//r9KlQZz+s0NhygKBB0CBoBA2CBkGDoEHQCBoEDYIGQYOgETQIGgQNggZBI2gQNAgaUkneyxF1+tlYaPzI1J3Q+FcFu9+FoQuh8WvRzw+O31peil2wtGiFBkGDoBE0CBoEDYIGQSNoEDQIGnqnf3RsPItc0GrWu5HxK1u7ud7AYPAsRKvVCo3f2d4s1ISV/vs366Hx0T6t0NhygKBB0CBoBA2CBkGDoEHQCBpKLqvVatFrQmc59vbbud7A3Vv3Up7v8chb9CxKyvk9G2/erqUineVIKTnLgS0HCBoEDYIGQSNoEDQIGgQNgiY5y/Fvs3PzofEb66u5vsejUR8yiz100D4Mjb8/fTPaTxbsxwqNLQcIGgQNggZBI2gQNAgaBA2Cpkqy6AXRsx8TUzOh8e+2N7t53vDAi6PQ+O50VqwJ24o9nqMnA7l+n4mpmSw4v6HP73Q6VmhsOUDQIGgQNAgaQYOgQdAgaBA0yVmO3vmP/+ES+40cngyN//N5p1ulCe4bnsyCzyfX7xM9m2GFxpYDBA2CBkGDoBE0CBoEDYIGQVMxfwGzGKPu410YhwAAAABJRU5ErkJggg==","hp":"4","ar":"4","en":"190","cr":"5","hd":"4","w":"分子一文字","t":"天狗倒","sk":["时空间手里剑","超时空猎杀"],"u":"20000 宝石"},{"n":"特种骑士部队","i":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAYAAAA9zQYyAAADJ0lEQVR42u3dzWoTURiA4TMSGJmQahPr30qoSKrFbVEoXoALN16BF9YrcCPiBYigdCvVBkG3VWOKNmRwF6/hqzlmxnme9WTIzLwcZvFxpijLMrXZcLQVOv50Nl2mDhmOtorg/Wn19V5I8B8RNIIGQYOgQdAIGgQNggZBg6DpoiL3LMdgsBE6fj4/yzpr8fjJ00494Fcvnud+vkXw+VqhQdAIGgQNggZBg6ARNAgaBA2ChrS6WY7csxnjnd3Q+bfvjLPeoGvXb2Q9/7evJ40K4vOnSej4yfFRo2Y/rNB45QBBg6BB0AgaBA2CBkGDoBE0pO7ty5F1NiO33LMfTROdzcgtOvuRUiqs0HjlAEGDoEHQIGgEDYIGQYOgQdB0SK+q+qEf1PUitXnWIvc+G12Te1Yk2qcVGq8cIGgQNAgaQYOgQdAgaBA0gobU/n05fAOF9K+++ZL7Gy5WaLxygKBB0CBoBA2CBkGDoEHQCBparpcatm/Dxw/vQ8c/u5h3luPg90mjHlju630ZvN679+5boUHQIGgEDYIGQYOgQdAIGgQNgobUnlmO6L4c0VmO/Zu3sv7/gy/NmuVo2vVGn2/ub7JYofHKAYIGQYOgETQIGgQNggZBI2hIvrGS1vmNlab58X0aOv7K1a1O3R/fWAFBI2gQNAgaBA2CRtAgaBA0CBrSWvfliDp8+yZ0/N7D/Uad3/2xQoOgQdAIGgQNggZBg6ARNAgaBA1/odjcHIZ+UNeL0D4eew8epS7tU9G1fTmi13v47nXo+KrqF1ZovHKAoEHQIGgQNIIGQYOgQdAgaDqkV9eLZN8J+3Kc9/zbt/N+QyfapxUarxwgaBA0CBpBg6BB0CBoEDSChpYryrIM/WA4iu0jcTqbhvbxGO/shs5/6fKoUTf0189Zp/7/5Pgo2k8R7McKjVcOEDQIGgQNgkbQIGgQNAgaBE0yy7E6g8FG6Pj5/GyZ8/9EZ0XaLjprcY7nWwSfrxUaBI2gQdAgaBA0CBpBg6BB0CBoSOub5citqvop+M2OZZcecFX1i5zfNLFCg6BB0AgaBA2CBkGDoBE0CBoEDSv1B1yxp4j3ebsVAAAAAElFTkSuQmCC","hp":"4","ar":"7","en":"180","cr":"5","hd":"4","w":"特种作战武器","t":"特种精通","sk":["特种作战配合"],"u":"20000 宝石"},{"n":"气宗","i":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAYAAAA9zQYyAAADdUlEQVR42u3dsWsTYRjA4e+kciRoqsa61YK01VnFQde6u0gnEUUQXJ3EyUGcHBUUUcSpm7vtWAdREVxKI0LtJDSKtSZ0iv+B8EI+euc9z/ylvdz9+DjIy11RlmWqs1a7E1o/HGyPUoO02p0ieH5q/X33JfiPCBpBg6BB0CBoBA2CBkGDoEHQNFGRe5bjcHcmtP5nfyPrrMXcqQuh9ZNHZit1wX79+BJa31tbzX19i+D1tUODoBE0CBoEDYIGQSNoEDQIGgQNaXyzHAcOdkPrd373Q7MZZ89fTVWahaj7LEfu43//9mW0nyLYjx0atxwgaBA0CBoEjaBB0CBoEDQImiaZiH4gOpsRfQ4G9RK9vr211ehzVwo7NG45QNAgaBA0CBpBg6BB0CBoEDQNMtFqd0IfGA62U87nQuR+7kTVjqdqz9nIfzyxd75E+7RD45YDBA2CBkEjaBA0CBoEDYJG0JDq/46VrM/ZyD178OBip1In9NbSx9D6x4unK3X8d95spyrNivTWVu3QuOUAQYOgQdAgaAQNggZBg6BB0CTvWEl79tt9dLYhOjux/HAx6/ddPjdXqQu8cHupUuffDg2CRtAgaBA0CBoEjaBB0CBoEDSksc5y9Le+hdZ3jx4PrZ+PzkIEZwmisw25Zz9S5tmMqNznP9qPHRq3HCBoEDQIGgSNoEHQIGgQNAiaZJZjrHK/QyQ6a3Hy8r1aX7DPn1ZC67+vPK3U9V18ZJYDBI2gQdAgaBA0CBpBg6BB0CBoEDSCBkGDoEHQIGgEDYIGQYOgQdAIGmqh6HanQh/Y2dkeRdbPTE+H/v6z65dS1neC8E/r73qh9Teevw6t39jcDK2f2F8WdmjccoCgQdAgaBA0ggZBg6BB0CBoGqQ4NhWb5Tg0OTmq0heIzn6QxjqbERWd5UgpmeXALQcIGgQNggZBI2gQNAgaBA2CpkmK+dnZ0Af+DAah9Vv9ftbneFTN3YUzofX3lz/U+vtGZzParVZoNmMwHNqhccsBggZBg6BB0AgaBA2CBkGDoGmSoizLrP+g3Wql4G/3WZ/7EZ0VuXLtZmj9eu9raP383InQ+lcvnqTMz8Go1GyGHRq3HCBoEDQIGgSNoEHQIGgQNAiaZJajVqLHv7u7O2rSBS7LsgieHzs0CBoEDYJG0CBoEDQIGgSNoEHQsHf+Au/jrSdKfKrtAAAAAElFTkSuQmCC","hp":"4","ar":"6","en":"160","cr":"15","hd":"9/15","w":"天地通意拳","t":"内劲","sk":["冲脉拳","斗转星移","六脉神剑"],"u":"成就解锁"},{"n":"恶魔术士","i":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAYAAAA9zQYyAAADlklEQVR42u3dv0tVYRjA8feUcCHQ0MCgCIcy1CxcvKCDSDgE1VA4CNXoFNTaPxC0NjRFUwUOUtAPaJCQBgVbpCwla5AoSOgHCW1x+wsKnuilczyfz/x6O/ecLy8Henhv0Wg0UpUNN0dD658vLbRSjQw3R4vg/an0992RYBsRNIIGQYOgQdAIGgQNggZBg6CpoyL3LMfR3u7Q+pfrm1lnLVbefKrVAx48vDf38y2Cz9cODYJG0CBoEDQIGgSNoEHQIGgQNPxeWyrZbMa1yxOhzz918W5o/dqT6dD6vhM3sz6ARzfOhdYfOrgr5ZxdiV7Pletzoec7MrQvNPuxuPzRDo1XDhA0CBoEDYJG0CBoEDQIGgRNci7HH2WdzYjOKrx996PSn59b2a5/8tKDcKN2aLxygKBB0CBoEDSCBkGDoEHQIGhqpG3gyFDoD16/Wk45ZwOi52D0Bb9w9FyO6LkfKfP15L4/uc8JiYr2aYfGKwcIGgQNgkbQIGgQNAgaBI2gIVX/XI7QORszs/Ohf2DwWH/WL7DyYrXS1xPVv/k0tH61+3il78/U5LgdGq8cIGgQNAgaBI2gQdAgaBA0CJo6aSvbBUX/r//M6ZHQ+vsPF1PO2YmJ3p68N2h37PP7xvLeHzs0CBoEjaBB0CBoEDQIGkGDoEHQkCo1y5F7NqPVasUOIimK0PqtZ3dK9cDax86X6v6sb3wr1bkldmi8coCgQdAgaAQNggZBg6BB0AgaklmO9C9/s2Pt1tVUp9mMqOj1R+9P9P7boUHQIGgEDYIGQYOgQdAIGgQNgoa0rX9jJWWebYh6//hnaP2BkztL9fnR+/NhfSOV6ZwNOzReOUDQIGgQNAgaQYOgQdAgaBA0NdM2cGQodHDD1OR46Ec7ZmbnQxfUX7IbVLbZjKqbmhwPrY/2aYfGKwcIGgQNgkbQIGgQNAgaBI2goeKKRqMR/ZvQLEdzZCLrF7h5YTS0fn9vT60ecPScjenbC1mvZ2lxLtyoHRqvHCBoEDQIGgSNoEHQIGgQNAiaZJbjt7r2dIfWf/m8WarZj6o724ytv7eUSjWb0bWnuwj2Y4fGKwcIGgQNggZBI2gQNAgaBA2CJpnl+Hdyz35ElW1WJPdsxl+cg1Gq2Qw7NF45QNAgaBA0CBpBg6BB0CBoEDTJLEeltHd0htZvff/aqtMDbu/oLIL3xw4NggZBg6ARNAgaBA2CBkEjaBA0/D+/APNsuut+ZZPjAAAAAElFTkSuQmCC","hp":"4","ar":"5","en":"213","cr":"0","hd":"4","w":"暗星之钥","t":"噩灵宿主","sk":["阿米的燃烧之躯","协力：艾利欧格","阿蒙的庇护"],"u":"10 元"},{"n":"矿工","i":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAYAAAA9zQYyAAADoUlEQVR42u3dv0tVYRjA8ffIrQMuQQRJyFX6AUVccQgJIpKizaGhmoQagqCtXPwTWqotCAwUmmppMBqiMMKhJrGkhhC7SCiE0BKU0m1tsXjAl46dz2d+vZx7zpeXF3w4tyjLMm1ngz2N0Pq5lY1OqpHBnkYRvD/b+vt2JfiPCBpBg6BB0CBoBA2CBkGDoEHQ1FGRe5ZjuH9naP3M0o+ssxYzl3fH/uDGm2o9sdtDsfs/uZb7+RbB52uHBkEjaBA0CBoEDYJG0CBoEDQIGjbXSBWbzQjPWkQFZzOWXo9W6oH1B69/Jg1lvZ7hybVOlWY/7NA4coCgQdAgaAQNggZBg6BB0AgaUs1mOao2m3Fk4Gdo/aN370Lrr5yv1m/QTDyNXf+F4P15P9+V9T0n0dmPlFJhh8aRAwQNggZBg6ARNAgaBA2CBkFTI43Bntg4x9zKRqrSbAb/9v5HZz+ion3aoXHkAEGDoEHQCBoEDYIGQYOgETRsc425lY2s79lYbO9IsVmC71m/cPfE1dD6iXSvUg8sev1pJO/1RJ9v7vd42KFx5ABBg6BB0AgaBA2CBkGDoBE0pJr9xkr0vQ2L7VSp9zzsb67Hrj86O5FZ9Ppz38+qvXfFDo0jBwgaBA2CRtAgaBA0CBoEjaAh1WyW48l0mXLOHuT+X/+uodHQ+uMVe2Bf3zzI+n2jn5/SetZ+7NA4coCgQdAgaBA0ggZBg6BB0CBoaqYoyzL0GxZ7T9zJekHlwYGsn9+eOhNaPz02Hlp/7cvZSl1/89LzrNfz/eN81s9fnb1uh8aRAwQNggZBg6ARNAgaBA2CBkGTvJdjc/ePr6YqzTa8urgQWt83Ffv81ul9setJC1m/b/T6o/fn5MOjKefszd09z0LrR2bt0DhygKBB0CBoEDSCBkGDoEHQIGhqpTh24FDoD94utzs53wsR/V9/dNaCvzzfF59Tzlmd6HtFWr3Nwg6NIwcIGgQNggZBI2gQNAgaBA2CpkYab5fb7sIW+vr4Q2j9rnOH3bT0x9khOzSOHCBoEDQIGgSNoEHQIGgQNAiaOinKsgz9QXffqdD6b59eeo9H8p6N3/opgv3YoXHkAEGDoEHQIGgEDYIGQYOgQdAksxxbJ/fsR9T02HitHvDIrZu5n2/W2Qw7NI4cIGgQNAgaBI2gQdAgaBA0CJpklmNbafU2U/A3Ozp1esCt3maR8zdN7NAgaBA0ggZBg6BB0CBoBA2CBkHDlvoFIbq+HzO7J98AAAAASUVORK5CYII=","hp":"5","ar":"4","en":"180","cr":"5","hd":"4","w":"开采者","t":"金盾","sk":["地底行动","矿车速递","沙虫来袭"],"u":"12000 宝石"},{"n":"陷阱大师","i":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAYAAAA9zQYyAAAD70lEQVR42u3dzWsVZxTA4XckdpqY+EGuXK0kWanRdhFqNyKIiChFRGpBERciCupOpN2ULktXpXRRMEIlCIoofi6kVKS4cStZtHp1IyZqK96g4GeaQvoXZHEgL7m38zzr4ziT+TEM5DApyrJM7ayrux6af/v62XSqkK7uehH8+bT19c5L8D8iaAQNggZBg6ARNAgaBA2CBkFTRUXuXY4POleE5v959yTrrsXg0P7Q/Oj5BS11w4b2vAnNN0ZP576/RfD+ekKDoBE0CBoEDYIGQSNoEDQIGgQNM+tILbabUevbFTp+rbcnNF/v3x6a3/Z13hvw26EDwfMfyXo+zYlXsfnxy9OttPvhCY1XDhA0CBoEjaBB0CBoEDQIGkFDqtguR+7djHYX3c3Y9stIW19v9P5Gdz9SSoUnNF45QNAgaBA0CBpBg6BB0CBoEDQVUnQvjH1nY2qyGfpd/L5af+j4S8vOrBe8pvZhpW7wveb7rMd/PvkuNH+2ORaan1/W7HLglQMEDYIGQYOgETQIGgQNggZBUyVFWZZZv7OxrG9D1gvorfW5i7Noojme9fh/j99Owe94eELjlQMEDYIGQYOgETQIGgQNggZBk+xyzOyH4V+zntD6xpmsx//yQmyX4NLuvLso6zZfDc3f+e7jrOfz6bd/huZ/fnox6/l8deRzT2i8coCgQdAgaBA0ggZBg6BB0CBoqqQjZd61mH/4p9D8VPD4/Vu2xi4guMsRPn7UykWh8bXLHuc9n9WfhcY3rozNT5085gkNgkbQIGgQNAgaBI2gQdAgaBA0pNn7Lsfg0P7Qf3Bq079ZLyD7rkXFjN28kfX4B2/F1ocao6c9ofHKAYIGQYOgQdAIGgQNggZBg6BJvsuR5ux391HDe3aE5huNu6H58sTx0PyDFy9C86uWLAnNTx79MTQ/OLg2NH/k1u+e0CBoEDQIGkGDoEHQIGgQNIIGQcPc6ejqrhcp9p2ErN/xqPdvz3rB0d2Gh8HjR3czcp9/VPTn/2zsesr5nY1on57QeOUAQYOgQdAIGgQNggZBg6ARNKT2/xsr0X+TdZcjZd49iNr7xUeh+UffHwjND3wzEpo/d+Vp1uuN7mZERXc5Ukp2OfDKAYIGQYOgQdAIGgQNggZBg6BJdjlm1rN4IDT/6uWjlvqOx+oVf1TqBt9/8klqpe9s9CweKIL9eELjlQMEDYIGQYOgETQIGgQNggZBk+xyzJ7cux9RO3cdrtQNvnb5ZO77m3U3wxMarxwgaBA0CBoEjaBB0CBoEDQImmSXo6301paH5ieaf01X6Qb31pYXwZ+PJzQIGgQNgkbQIGgQNAgaBI2gQdAwd/4DaJO2/G5BdnwAAAAASUVORK5CYII=","hp":"5","ar":"5","en":"200","cr":"0","hd":"4","w":"精密勾索枪","t":"尸爆","sk":["遥控炸弹","大变活人","帽子戏法"],"u":"5 元"},{"n":"皮套王子","i":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAYAAAA9zQYyAAADqElEQVR42u3d32tOcRzA8XNsebJsTeGCZlmzbNIuGCWWlFyo1cSVpFwqu3CjuFguKDcuKOVGSUqR1cqFG0SpWbtYsuZHNOKCC7KSaevxF1Cf8uUc5/W6/j7Pc57nvPt26vl0Tl6r1bIya25rCK2ffbdQzyqkua0hD/4+pf6+izL4jwgaQYOgQdAgaAQNggZBg6BB0FRR3r9ne+gFYw/GSz0L0XeiJen7Pzq5L7R+x9nbSY9n/NzXUge6dWdfbofGJQcIGgQNggZBI2gQNAgaBA2CpkIao7MZ1x9eDX3Apo5NSb/AoYvbsjLPWkSd3/w9tP54cHbl2rHHSY9/4vVEaP3B/sN1OzQuOUDQIGgQNAgaQYOgQdAgaBA0FdKY+gPWrlgXWv/m08vQ+i0bVmZFus9Glng2Iyr17xM9v7fGbtihQdAIGgQNggZBg6ARNAgaBA2ChuzfzXKk/u8+KnqfjeisRd/AbGj986ElofWXW5dmsVmOap1fOzQuOUDQIGgQNIIGQYOgQdAgaAQNJZf39neHXjA99jr0zIsvAwOF+sKn9k+F1j959rFQxx+9z8aZWz2FOv7W0dHQ+vVbO3I7NC45QNAgaBA0CBpBg6BB0CBoEDQV0hidzegcbI59wkK5f6DUzyipmmg/0yOxPu3QuOQAQYOgQdAIGgQNggZBg6ARNGSesfJbmxvuh9Yv68qTHs/w5NFKneDd3ZeSvv/nF/XMDg2CBkEjaBA0CBoEDYJG0CBoEDRkpZnliM5mDM/HZi027loVWt++dyi0fubOhUKdsNTH//Teh9D6012XCjX7YYfGJQcIGgQNgkbQIGgQNAgaBI2gQdAgaBA0CBpBg6BB0CBoEDSCBkGDoOEPaVyyvCF044xXI7OhGyt0DjbHjqgj7Rcu2n02yn780ftsvBqZDa2P9mmHxiUHCBoEDYJG0CBoEDQIGgSNoKHk8lqtFn1N6M/74TXtoTfvbYk99mXxngNZymeyvL/yOOkJWH1kW9L3jz4z5cfdm6H1k1/nQ+tPv50JN2qHxiUHCBoEDYIGQSNoEDQIGgQNgiYzy/FLPU1NofVT374VavYjOnsQff/UUh9/6tmMnqamPNiPHRqXHCBoEDQIGgSNoEHQIGgQNAiazCzHn5N69iOq7LMif+E+GIWazbBD45IDBA2CBkGDoBE0CBoEDYIGQZOZ5SiV9uDxz8zN1at0gttrtTz4+9ihQdAgaBA0ggZBg6BB0CBoBA2Chn/nJ7K/sEysNERUAAAAAElFTkSuQmCC","hp":"3","ar":"4","en":"250","cr":"3","hd":"4","w":"大容量粘液枪","t":"元素扩散","sk":["化身！史莱姆王！","进击！水晶王蟹！","降临！紫爵士！"],"u":"12000 宝石"},{"n":"博士","i":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAYAAAA9zQYyAAAD+klEQVR42u3dv2tdZRjA8ffoLfdiENohkCVXmmDITZpWEqpESnBwURcRShwsXboIIt0cohSRVFxKhgwZHCw6tCDqIkEHCaV4xUJJG2NCS1tJptqlUGLvdv0LOjySl57j+Xzm517ujy8vZ3g4p2g2m6nKDh8cD83fe7jdTzUy0Z4uIvN/7lyv9Pd9JsH/iKARNAgaBA2CRtAgaBA0CBoETR0VuXc5hgc6ofndva2suxaLr10MzY/Njlf6Dz75+StZ3//I4PHQrsgfD645oUHQCBoEDYIGQYOgETQIGgQNgoa0f7scuXcz5kcWQu9/tD2Wcu5m3OpuZ/0DyrYrEv2+C2unU5l2P5zQuOQAQYOgQdAIGgQNggZBg6ARNKT63ZejVLsZN3dulWr3o25y736klAonNC45QNAgaBA0CBpBg6BB0CBoEDQ10hhstUMveNDbyfqBorsZqeL3wSibyWPPBV8R/D3XYuOHD447oXHJAYIGQYOgQdAIGgQNggZBg6BJNbsvR62egZJ7V+Tc+XdD85s3/knV3uWI+X7lesp5Hw8nNC45QNAgaBA0ggZBg6BB0CBoBA0V14i+oGzPKPkPz+xIOXdXorsZ0d2J3O+fW7iHNSc0LjlA0CBoEDQIGkGDoEHQIGgQNMkux1M0+sKl0Pze6/dK9fmXuldSbNdiulS7H05oEDQIGgSNoEHQIGgQNAgaQYOgIVVqlyP3M0revPZhaH79083Q/Pt/Px+a/+r+D6H5s9/GPv/SypVS3eck+sya3M/EcULjkgMEDYIGQYOgETQIGgQNggZBk+xy7Kvw7sfIXGx8Zib2/quxz9Mefynr73O2MZf1vh/RXYvcuxm5d4Gc0LjkAEGDoEHQCBoEDYIGQYOgETRUXGOw1S4iL7h8d7EfmZ8fWcj6BQ789nNo/pdD5foDHn8c2814Y3s9NL96qVzf9/LdxdB8tE8nNC45QNAgaBA0ggZBg6BB0CBoBA0VVzSbzehrQrscQ0NDoTc/MTsbmr/46EKq8m5GbjvB3Y/zP/0Vmn/2xkTKucuRUrLLgUsOEDQIGgQNgkbQIGgQNAgaBE2yy/FkrVYrNN/r9UK7H9/8+F3o/adejD0T5LOPYvcJ+WC0Vao/bPlOLzT/yRex3YmN27Fnprz31juh+eGBTmg3Y3dvywmNSw4QNAgaBA2CRtAgaBA0CBoETZ00oi/o9WK7BC+feLUI7gb0c37h6K7I8pdfh+avdrsp531I3j5zKjR/bGwia0DR//f3q786oUHQCBoEDYIGQYOgETQIGgQNgoa0r89YKZXO1GRofmtjs1+nP7gzNVkEfx8nNAgaBA2CRtAgaBA0CBoEjaBB0PD0/AuXc8E8lp8/tAAAAABJRU5ErkJggg==","hp":"4","ar":"4","en":"180","cr":"10","hd":"4","w":"离子聚变枪","t":"雷暴","sk":["电磁场装置","高能电球","量子跃迁器"],"u":"10 元"},{"n":"剑宗","i":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAYAAAA9zQYyAAADm0lEQVR42u3dv2sUaRjA8XeP1VlYdAurY0HQQJQQFTwVEQ0qBixsrSzUxjYcwl2hyAn2h51YaW2jlcpaBTkOfyBCWEQcBHERtIqwMIIh9zc8kJfM3Hw+9bOT3eyXlykeZjtFUaQmGwwGofnV1dX11CKDwaAT/P80+vP+kuB/RNAIGgQNggZBI2gQNAgaBA2Cpo06uXc5+v1+aH46nWbdtVhYWGjVF7y8vJz7++0Ev18nNAgaQYOgQdAgaBA0ggZBg6BB0JA2bpcj927GzMxM6PrD4dC3uIEmk0lovizLWu1+OKFxywGCBkGDoBE0CBoEDYIGQSNoSO17LkejdzOiuwp2RTZ39yOl1HFC45YDBA2CBkGDoBE0CBoEDYIGQdMi3V6vF3pBVVWpybsEbdvNmJ8/HJpfWXlZq/cf7dMJjVsOEDQIGgSNoEHQIGgQNAgaQUPDdauqyvqcjZR5NyPVbLchev26GY1Gofm5ubmUs5+yLNed0LjlAEGDoEHQIGgEDYIGQYOgQdC0SLdub2hy/lJofsfxfaH5R8H3M1Oz51REPX36MDQ/WroYml+8fT/l3P1wQuOWAwQNggZBg6ARNAgaBA2CBkGT7HJsquGDe6H58c1xyrlLMKnZc0Vq5+SF2PzXN05oEDSCBkGDoEHQIGgEDYIGQYOgIW3eLkfu52zsjr6hpauN/sJuL8Z+w2Xx7c+s805oEDQIGkGDoEHQIGgQNIIGQYOgITVql2P15h+h+WHm3+AYj8e1+k2Qx39eDs0ffvQtNL/72qnY+9kyG5rf89cNJzQIGgSNoEHQIGgQNAgaQYOgQdCwcbq9Xq8TeUFZlutN/sCjpYtZrz97cD40/+vRY6H5z0dj72fvp++h+a0nYk86GR2IrQOdu1OG5qN9OqFxywGCBkGDoBE0CBoEDYIGQSNoaLhuVVWN/gDR51pEdyea7t3O7bEXfPgndiIGd1eion06oXHLAYIGQYOgETQIGgQNggZBI2hILfuNlbW1tdBzEoqiWG/TP/TH38+yXr/4/UzW63/5N7bLMXvlemj+7G/zoX6evF5xQuOWAwQNggZBg6ARNAgaBA2CBkHTJp2iKLL+gX6/H5qfTqdZdz/e372V2vQcj237T2e9fu7dDCc0bjlA0CBoEDQIGkGDoEHQIGgQNMkuR6Mcmd0Vmn/x/mOrnhNy/NCB0K7F81dvndAgaBA0CBpBg6BB0CBoEDSCBkHD5vkPIa2iUlpz650AAAAASUVORK5CYII=","hp":"5","ar":"4","en":"160","cr":"10","hd":"4","w":"清风剑","t":"剑心","sk":["疾风剑刃","流云飞剑","瞬步剑诀"],"u":"12000 宝石"},{"n":"枪客","i":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAYAAAA9zQYyAAADbklEQVR42u3dO2sUURiA4TPmsmkEu6gsga2CKILIipcwTcRKECst7AQ7LUQEsRYbsdBOsLcTwUq0WbzhYiOCWAXWIKQTtMiFuP4ChQ/2kDnO89Qzk9mZl8NAPmaqTqeTSlZ1F0Pbj1e/jlOLVN3FKnh9iv69uxL8RwSNoEHQIGgQNIIGQYOgQdAgaNqoyj3LET3+xsZG1lmL2euPQ9v/PrS/WSvQ5++h7TfvX856Ptvb26FZkampKSs0CBpBg6BB0CBoEDSCBkGDoEHQkCY3y5F7NmN+fj7l3H5tbS3r8aOi5zMajRoVULSH3LMfVmg8coCgQdAgaAQNggZBg6BB0AgaCjcd3aFpsxm59Xq9rMcfDocp8yxN1vOPHr/T6UTfu1JZofHIAYIGQYOgQdAIGgQNggZBg6BpkemZmZnQDltbW6nk2YnoezBWVlYadcNyz2b0+/2s1zO6fbRPKzQeOUDQIGgQNIIGQYOgQdAgaAQNqfxvrIxLfm9G076xEn3PRm65ZzNyi56PFRqPHCBoEDQIGkGDoEHQIGgQNIKG1LJvrDRN7tmDps02LCwsFH3+VmgQNIIGQYOgQdAgaAQNggZBg6Ah7egsx2g0atQP/njvatbjH73xsOjzSQ2bRbFC45EDBA2CBkGDoBE0CBoEDYIGQZN8Y+Wf3t65EvoD5x88SyXPfvx896RR57P7xMVU8mzG02vnQtufvP3ICo1HDhA0CBoEDYJG0CBoEDQIGgRN8l6OVMzsxI/uqdD2/VvRM3rTqOuz99K30PbDu7Hj71mN/d6DF25aoUHQIGgEDYIGQYOgQdAIGgQNgobJmT7S21el2HsSsr7HI6rb7Qb3WG3VDY5en1/By5P7PRvRPq3QeOQAQYOgQdAIGgQNggZBg6ARNKTyv7ES3Sc0y/H8xYfQwY/PfnFXCvJ+80Bo+7NnjoUbtULjkQMEDYIGQYOgETQIGgQNggZBk3xj5a+W6uUq+L/7rLMfp+vD7uIEvRx8SjlnM6L9vB68skLjkQMEDYIGQYOgETQIGgQNggZBk7yXY3KW6uUU/N/9OOf5rK+vt+oGz83N5b6/WWczrNB45ABBg6BB0CBoBA2CBkGDoEHQJLMcRanrOrT9YDAYt+kG13VdBa+PFRoEDYIGQSNoEDQIGgQNgkbQIGjYOX8A+RCqlCLHGWAAAAAASUVORK5CYII=","hp":"5","ar":"5","en":"180","cr":"5","hd":"5","w":"龙枪·牙","t":"一身是胆","sk":["斗阵枪术","龙枪圣临","陷阵枪诀"],"u":"10 元"},{"n":"领主","i":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAYAAAA9zQYyAAADs0lEQVR42u3dwWuPcRzA8e9v/dpzlINFyJLNloOViDI57eQgJitpS2ppB0cXThwQN9K0tB2U2hJx2oVYkRJOm6EcaJokx6X28xc4fLRvnme/1+v8/T2/5/c877499fv2fWpFUaTMGjkP3tOxppbz+G8//GqkElkFvzfr+bckWEUEjaBB0CBoEDSCBkGDoEHQIGiaUb1sJ/T81v7Q+N4zM40ynU9XX09o/Nz020r/3t4zM2ZoEDQIGkGDoEHQIGgQNIIGQYOgIa3etRyvni6mnGsPosf/dHY2NH731ZOh8e03XobGXz/eGRq/52Bb1utjhgZBg6ARNAgaBA2CBkEjaBA0CBrS/17L0ajy2o+ooz8+h8b/Dh5/oWdr7AO3Rqq+NqOR850sZmg8coCgQdAgaAQNggZBg6BB0AgaKq62ZXN76APfFhdC/8VPjN7M+gO6t3fmPf6uvaHxra2tofHvXjwrVRCz7+ezHn9wOLYWZX3bBms58MgBggZBg6BB0AgaBA2CBkGDoGkm9ejajKETp0Nf8OTZm9D4tnVrQ+MHhmLnc+Hc+dD4/pLdsKkH06HxF69cynp9Fr//TDn7Gb871jBD45EDBA2CBkGDoBE0CBoEDYIGQZO8Y+WvRu/E9tkYPjWSde0BKyt6/aP3N9pPURRmaDxygKBB0CBoEDSCBkGDoEHQIGiaSa0oiqz7cuQW3ccjqv9wX2j8zn0HUs53rET35YiK7rOR2/jdMTM0HjlA0CBoEDQIGkGDoEHQIGgQNMm+HGnF9lWouh3d7VmPP/t+Ptm3JNmXAwSNoEHQIGgQNAgaQYOgQdAgaEj/ti/H0tJS6AvujY9l/QEDQ6fdxRVUtvtlLQceOUDQIGgQNAgaQYOgQdAgaBA0Taa+vLxcS7H/1kNrPx4+epr1B0TfURLVvWtv1uPPvn5ZqiAuX7udyrTPRrRPMzQeOUDQIGgQNIIGQYOgQdAgaAQNFVdvaal201MPpvN+QfD4/Yf7ynX+VZ9xg32aofHIAYIGQYOgETQIGgQNggZBI2iouHr0Axs3bArtk3D/8WRoH48jh46Fzufjx8+h8du2tTfVDY5en6j7jyez9vN14YsZGo8cIGgQNAgaBI2gQdAgaBA0CJpmUou+8yLF136k4H/3jZznMzF6s6lu8ODwSO77m3VthhkajxwgaBA0CBoEjaBB0CBoEDQImmQtR6V0dXaExs/Nf2g00w3u6uyoBa+PGRoEDYIGQSNoEDQIGgQNgkbQIGj4f/4A1dK1Q4oObJIAAAAASUVORK5CYII=","hp":"6","ar":"5","en":"160","cr":"10","hd":"5","w":"传奇的刀盾","t":"战意涌动","sk":["战意风暴","决心猛冲","黑暗领主"],"u":"12000 宝石"},{"n":"咒法骑士","i":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAYAAAA9zQYyAAADyklEQVR42u3dv2tVZxjA8feWC7cUB8ngBYl6Mf4YnNJghxuQUFEILaJbEMf+AXZyUUQ6ObVd2qUuQaRLyeh6CY1DQpJBbP1FSLRcuYWmGUTa6fofCE+5Dzm35/OZ33s8nvPl5QwPbxqtVqskG2ZefK57ohFZ33v0clhqZPbssdDzWVnbyX4+jcyLf1Tgf0TQCBoEDYIGQSNoEDQIGgQNgqaOmtEfnPusHVq/vDoIrf/n+bXQ+o9P3Q/NHszPX63UCxgM+qnXX1nrDZOff6X6sUPjkwMEDYIGQSNoEDQIGgQNgkbQUGo2y7G8OkidDXiy/qZkzmbMzX2e+kDPn78QWn/v3o+p99NuH059/tmzNyV4jocdGp8cIGgQNAgaQYOgQdAgaBA0goYx18w+JyHq5mK7UrMZ467TORp8/rHrL83k3n+0Tzs0PjlA0CBoEDSCBkGDoEHQIGgEDWOumX3Oxv07vwZvqTvWD/Tx46e1Cij6frPP8bBD45MDBA2CBkEjaBA0CBoEDYJG0FBq9jdWoqa/nIqtL7FzP87M9FLv/+tvJ0Prt7dfBte/Cq1f+j53D3qyHj13ZarYoUHQIGgEDYIGQYOgQdAIGgQNgoayb7Mc0XMYorMcVxa2gne0lfqAnr+YrdSecurkSqUCWvr5ePI5LXZofHKAoEHQIGgQNIIGQYOgQdAgaIpZjg/4Zbebes5Gtm+6d0tsduLGWN//rUfVuv8ffu8Ef7Fth8YnBwgaBA2CBkEjaBA0CBoEDYKmmOUYnZ+Wz5bYOQ8l9RyPi39fCq2/Vao1C5F9/9FzNm4utoP/g74dGgSNoEHQIGgQNAgaQYOgQdAgaCj7N8tRKjb70S9fxH6wUK3n078du/+lkj2bYYcGQYOgETQIGgQNggZBI2gQNAgaRqg5MXGoEfnBw4cPhpH18/NXQzfU6RwtmbMfX51bq9ULzp7NGAxi52xsbPRC6w8cONiwQ+OTAwQNggZBg6ARNAgaBA2CBkFTI83d3T9T/4HTvx0JrZ/e+zT3f1yzWY6Fvcup19/8az20fqP0Quvfvt2zQ+OTAwQNggZBg6ARNAgaBA2CBkFTJ41WqxX6wclPTofWv3j3LHSOx/VjN0LXnz484y2O0GY/Npvx3c7daD+NYD92aHxygKBB0CBoEDSCBkGDoEHQIGiKWY7RyZ79iBr3WZHsWYv/8H5TZzPs0PjkAEGDoEHQIGgEDYIGQYOgQdAUsxxjZbIV+xsuf/z7elinFzzZOtIIPh87NAgaBA2CRtAgaBA0CBoEjaBB0LB/3gP4xb/TzXks2wAAAABJRU5ErkJggg==","hp":"4","ar":"4","en":"200","cr":"5","hd":"4","w":"高阶驱逐法杖","t":"静能储蓄","sk":["能量迸涌","庇护法阵","奥术飞弹"],"u":"6000 宝石"},{"n":"占星师","i":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAYAAAA9zQYyAAADoElEQVR42u3dsUtVURzA8XPjwQWJaClKCMEUcSgcNAOfjhYI+Q8EBQmBi1NTc1MujYFBQbU0NTjkaAaZDlHDQ5IXIhRUQ4QIgfD6Cxx+4MF7e5/PfN57997z5XDAg7coyzLV2cjYeGj8x431TuoiI2PjRfD51Pp+TyT4jwgaQYOgQdAgaAQNggZBg6BB0HSjIvdZjtHmVGj85tpq1rMWb1vbWe93q90OjR/q7896PZPDA7nntwjOrxUaBI2gQdAgaBA0CBpBg6BB0CBoOFwjVexsxtLySsp5FuJs7/lUpbMcua8nenYlev1zM9OdKp39sEJjywGCBkGDoBE0CBoEDYIGQSNoSF12liP32YzJ5kRo/I9v383iEYo+/+j8Rs9+pJQKKzS2HCBoEDQIGgSNoEHQIGgQNAiaLtIYunQ59IGtz59Sld4hcnLlQ2j8fvD7e27PVmrC9p++jj2f6A8E7zf3/Eb7tEJjywGCBkGDoBE0CBoEDYIGQSNoqLmiLMtKvQMlejbjTPN01gf0c+13pSasave7N30lZX6HixUaWw4QNAgaBA2CRtAgaBA0CBoETfKOlcNdP3cQGv81VeusQqr59VTtfvcy92OFxpYDBA2CBkGDoBE0CBoEDYIGQZOc5ThWN+bum5UaefTylRUaBA2CRtAgaBA0CBoEjaBB0CBoSMd3liP8zpHYKzLS+/X10Pir4+Oh8X/e3QyNPzXxvKu+P/r8q/bOGis0thwgaBA0CBpBg6BB0CBoEDSChtRlZzlepNjf4mcz30D47MdEvSesamczcvdjhcaWAwQNggZBg6ARNAgaBA2CBkHTZRoXBgaLyAcWF+Y7kfGzre2sN1C1/8uRW/T6o2dXcp/9WFyYD42P9mmFxpYDBA2CBkEjaBA0CBoEDYJG0FBzjd3tL1l/YKvdDo3f6L0Y+4HdX6Hhfa3h2PcvPYiNb6VKff9O8Pmk4PNvBec3KtqnFRpbDhA0CBoEjaBB0CBoEDQIGkFDzRVlWYY+MNqcCo3fXFsN/R+PpeWV0PcP37qT9QH1vXlcqQnbuXY36/e3nj0JjZ+bmY72UwT7sUJjywGCBkGDoEHQCBoEDYIGQYOgSc5yHJ3cZz+iHjb6st7vwn7s/0g86hnMej33DnZyz2/WsxlWaGw5QNAgaBA0CBpBg6BB0CBoEDTJWY5a6S9i19/u/O100wT3F2URfD5WaBA0CBoEjaBB0CBoEDQIGkGDoOH4/AMGEsAYQEMt9QAAAABJRU5ErkJggg==","hp":"3","ar":"5","en":"180","cr":"0","hd":"4","w":"占星魔杖","t":"星之咒","sk":["骤雨流星","命运之轮","逐星掠影"],"u":"10 元"},{"n":"武斗家","i":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAYAAAA9zQYyAAAD0klEQVR42u3dzYtNYRzA8efoTpcamg0StxR5GZHNzFhoLMZiLJRs7ISSiCVS7NQsWHlJKDQrk8LSZhYkmTslNSXjpdQoxWbEYnTl+guoX82Tc53PZ/3M6bx8PZ3y69yiXq+nTjbY2witf/Jqpp0qZLC3UQTvT0df74IE/xFBI2gQNAgaBI2gQdAgaBA0CJoqKnLPcuzdtj60/v7z6ayzFnNjJ7Ne78RkbBZioK+R9XwW7ruQ+/kWwedrhwZBI2gQNAgaBA2CRtAgaBA0CBrS/M1y5J7NCM9abG6U645OzVTq/KOzIrlnP+zQeOUAQYOgQdAIGgQNggZBg6ARNKTqfZejWrMZKfMsR1TFZj9SSoUdGq8cIGgQNAgaBI2gQdAgaBA0CJoKqQ32xmYDnrwq2Xcncn8HI3j8H8NnQ+unp2Pfndgyda9c9z/z8aN92qHxygGCBkGDoBE0CBoEDYIGQSNoSJ3/XY7O/s5G5u9gRGczcgvPfnQ/7+jZmOh3POzQeOUAQYOgQdAIGgQNggZBg6ARNHS4WtlOaOLWs9D60UezWc/n9NfLpbo/1y89zXr8/cM9ofUDJfvNFzs0XjlA0CBoEDSCBkGDoEHQIGgEDcksR/qXsxmHrh8PrV94fl9o/Yptp0r1wI49GAmtnzs7Flp/68iV4BnFnu9AX8MODYJG0CBoEDQIGgSNoEHQIGgQNKT5m+WYmMz7myZXz20Orf+wdWdo/ertq0LrWyV7YJuC5x+9P1fPPc7aQ+5+7NB45QBBg6BB0AgaBA2CBkGDoBE0JN/l+Kv+nnWh9e23seOvfB/7LkRr97Ws1/tp5GZo/Yozh7Oef/T+tN8uyvp8m7Nv7NAgaAQNggZBg6BB0AgaBA2CBkHDnxUDa2O/efFy5nM7sn5u7GTo+K2Nuzr6hrYePg2t79qzvaOv98XojdD6HRfvhtZvbSwr7NB45QBBg6BB0CBoBA2CBkGDoEHQVEhRr9ejfxOa5RjtiR1/1Zq1ofV9ty97ivNo8uCJ0PqP79+F1u+f/RFu1A6NVw4QNAgaBA2CRtAgaBA0CBoETTLL8Uf9XbF/A83Wr9DsR7PZDB3/+9GDWW/QgS/fSvXA7ixdnPX43ddux3ro74/2UwT7sUPjlQMEDYIGQYOgETQIGgQNggZBUyW16B9E/299aGioCM4GtHNecPQ7IWnJ8lI9sOzfwQjOZkSf7/j4uB0aBI2gQdAgaBA0CBpBg6BB0CBoSPP6GyulsqEWGiVIr3+221V6wBtqRRG8P3ZoEDQIGgSNoEHQIGgQNAgaQYOg4d/5DantvzIwz/r6AAAAAElFTkSuQmCC","hp":"4","ar":"5","en":"160","cr":"10","hd":"5","w":"爆气拳","t":"格斗之魂","sk":["猛虎拳","旋风腿"],"u":"16888 宝石"},{"n":"戏法师","i":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAYAAAA9zQYyAAAEB0lEQVR42u3dz2scZRjA8Xc0w1IMehulUKIhB1NQWtFW6t6KlzQI9QesQSyCSEXIQRBB6EGhHrQUjFSsCO1B4rZgCyF6ES+yltKiRUUWJERTUWE1ByU9hAjrX1DhgX3JrvP5nJ+dzM58eRnIy2zRaDTSKCvLMjS/tbXVTzVSlmURvD4j/X1vSfA/ImgEDYIGQYOgETQIGgQNggZBU0djuf9AdK/I5uZmP+feg6qqQvOtVis0Pz09HZrvdruh+Xa7HZrv9Xr9zPe3CN5fKzQIGkGDoEHQIGgQNIIGQYOgQdBwc0V0r8XU1FRofmVlpT9Mey2Wl5drdYNnZ2dT5r0i0X6KYD9WaDxygKBB0CBoEDSCBkGDoEHQIGiSvRz/KbQ3Y35+Po3yXot3T7yR9fh/Lh0Nzb/+ZZVGea/IwsJCuFErNB45QNAgaBA0CBpBg6BB0CBoEDQ1UoyPj6fgb5qE9nJMTk5m/QJXL38Rmr/c+So0f3Dmybx34Me3sh6+e+VaaP6JN7/Nej6rq6uh+bIs7eXAIwcIGgQNggZBI2gQNAgaBA2Cpk7Gonszor+BEn2vxcPNR9yVAfqu83lo/pPXHs16/Fc2quhvuPSt0HjkAEGDoEHQIGgEDYIGQYOgQdDUyFj0A2feP1mrC3Tj79+zHv968L0Zw+b+Zmzvx9sptvfjyFkrNB45QNAgaBA0CBpBg6BB0CBoEDTJXo4BOnnqTGj+s0NPZT2fjb9+y3r860svp2F6z0br9HrsD5xuh8ZnZmZC88/uskKDoBE0CBoEDYIGQSNoEDQIGgQNaRv3cpz/+MPQ/PgdO0PznU4n6/Gvvfpc8BvvyHo9o3szoten2WyG5k88fXuK7UWxQoOgETQIGgQNggZBI2gQNAgaBA1pG/dyREXf87B79/7Q/IvHY++d2HN451Bdn2Prv2S9PtHrb4UGQYOgETQIGgQNggZBI2gQNAgaBqp48IE9oQ98/0O3H5lf7/0UOv5tv67EzufUB6H5+156wV0foO7X74Xm9z5/MTR/7123FlZoPHKAoEHQIGgQNIIGQYOgQdAgaGqkaDQa0c+E9nJ8euGjrF/g4D13uosDdO6dw1mPf+TsRrhRKzQeOUDQIGgQNAgaQYOgQdAgaBA0yW+s3FTzwL7Q/9YPPf5M1r0ff1z6JusFai0uDdUNa889NlTnE92b8dDdY6F+rv78jxUajxwgaBA0CBoEjaBB0CBoEDQImuS9HIPTPLAvNN+5dKWf83zm5uayft+1tbXQ/MTERNbzWVxczHr83HszrNB45ABBg6BB0CBoBA2CBkGDoEHQJHs5RkpVVaH5Xq/Xr9MNrqqqCF4fKzQIGgQNgkbQIGgQNAgaBI2gQdCwff4FK53EAo72GJoAAAAASUVORK5CYII=","hp":"5","ar":"5","en":"180","cr":"5","hd":"4","w":"幻影魔刃","t":"森罗幻象","sk":["戏影剑舞","幻幕戏法"],"u":"12000 宝石"},{"n":"吟游诗人","i":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAYAAAA9zQYyAAAEA0lEQVR42u3dvWtVZxzA8edI9IYMLkUsEt8TbmpMvCoKRRTButjRpRRRpBZSAr4giiA4CE4iukQd6qDYLgUHBxcVRJEOYhtNU3MxvqDQpUhBMSQKxr/hB3nIuT2fz/zLuSf3fHk4w8Nzi1qtllrZlg2fQvN3H8yZThXS3dNeROafjk229P87J8H/iKARNAgaBA2CRtAgaBA0CBoETRUVufdyrKjHrv+8OZV1r8Xk6FRo/uDlJaH5vtUdpXrAg7tfZL3+1xsaob0ivz8YtkKDoBE0CBoEDYIGQSNoEDQIGgQNaeb2cuTemzFwdGHo+uf2vArNP7tTD82v3NoMzV962JP1gY38NZH1+tu/Oh6a37l3fyrT3g8rNF45QNAgaBA0ggZBg6BB0CBoBA2peudyZN2bkftcix/Wj6WcezPKttdi/bpVWe/n4R9/p5x7P1JKhRUarxwgaBA0CBoEjaBB0CBoEDQImgppW7R4bugP/nn9MbXyb45EfzMlpYmW3mvR6nrrXVZovHKAoEHQIGgQNIIGQYOgQdAgaFLFzuUo1TkbVTvXotVFz+WIip7jYYXGKwcIGgQNgkbQIGgQNAgaBI2gocW15f6A6N6M3HstOkaGQ/PzOhulemC3r/8amt8890NofqKvkfX7z733wwqNVw4QNAgaBI2gQdAgaBA0CBpBQ6rYXo6ynWtxfN+xrNc/1dco1bkW185fic0H7+fsgZR174cVGgSNoEHQIGgQNAgaQYOgQdAgaEizei5Hyrw348czg6H58cvfpzLtzYiem/Ff//3QfNee2Dkehw4PheZP/WwvBwgaBI2gQdAgaBA0CBpBg6BB0JBaaC9HdG/D2QPfheY/dneG5pdujN3/lx/ehea/Xb046/e57X1sfl7w+4l+//cy/2aKFRqvHCBoEDQIGgSNoEHQIGgQNAiaiinW9feG/mC0OT4dmX/56Fbo+h0jw6H5+fWVnuIMett8lnL+xsqyNd+E5nvrXYUVGq8cIGgQNAgaBI2gQdAgaBA0CJoKaRttjpfqhk48Ph2aP5mOJHs/0oztzYh+/8f6fsl6/9E+rdB45QBBg6BB0AgaBA2CBkGDoBE0pIr9xsqO7VuK4DkMoXM8Bo4uDN3Pb5+GYv/Ak9h47xcXQvMLXg6E5v9ddjE0P/rmp1IFFD1nI9rPjZt3rdB45QBBg6BB0CBoBA2CBkGDoEHQVElRq9WyfsCKeuz6z5tT0znvZ+jK8tD8rm33Q/N/Dj8Oza9t9Ifmr97eFJof3P0i9/Mtgs/XCg2CRtAgaBA0CBoEjaBB0CBoEDSk2dvLkVt3T3to/unY5HSVHnB3T3sR/H6s0CBoEDQIGkGDoEHQIGgQNIIGQcPs+QzIRL4EsYIjvgAAAABJRU5ErkJggg==","hp":"5","ar":"5","en":"200","cr":"3","hd":"5","w":"森弦","t":"落音缤纷","sk":["音律节拍","共振乐章"],"u":"15000 宝石"},{"n":"枪手","i":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAYAAAA9zQYyAAAEF0lEQVR42u3dz2vbdRzH8W+kkENaZ9NM0k7mWsEymLANBGFImadhD5Wh3oeeBL0Pz+LdX6eN/QGDYcGCiiCiO7nRygQZuFSHa+OWpVbMTYj/weAF/bDEPB7nd7JvkycfvrA339Tq9Xo1zlpzzWi+97A/rCbIfLtdS+Z3u92x/nufqOB/RNAIGgQNggZBI2gQNAgaBA2CZhLVSu9yHFmYj+bv7ewW3bU4v7YazTdbT0fz33z9VTR/+vSpotdz6fKVot/v4uKxaFdke/s3JzQIGkGDoEHQIGgQNIIGQYOgQdBQHdwux+LisSr8v/thyV2Lu3/sRPO9+38W/UDT3Yz0+lNHn1moRmlXpNFoRLsfg8HACY1bDhA0CBoEDYJG0CBoEDQIGgRNZZfjkaLdjLffuhC9+dbWVjQ/e+jJaH5mZroquWuR7k6UVnpXpL+3H813Op24USc0bjlA0CBoEDQIGkGDoEHQIGgQNBNkar7djl6w2+1G8/3e/ZH6g9PnTqS7EOn7/77dKbqLMu5mpqed0LjlAEGDoEHQIGgEDYIGQYOgQdBUE/ZcjqLP2Uh3Ffb2/65G6TkYpZ9rUVr63IzUyReOF/08b9zcdELjlgMEDYIGQYOgETQIGgQNggZBM0mm0hekv4GS7lqkuxyj9hsio+aVsytFn6NS+jknTmjccoCgQdAgaBA0ggZBg6BB0CBoKrsc1UHuNoz7LkT63Il0t6H0b9Ck75/uWqTzR6t/o/kbTmjccoCgQdAgaBA0ggZBg6BB0CBoKrscj3JytlH0gu7mlzRSv7Ey7r/Jku5apNqHW05oEDSCBkGDoEHQIGgEDYIGQYOgoTq4XY6q8P/dt8P3Xz1zIpof3L4dzTeWl0fqC7t44vVo/upK9on++ukn0fzG9Z+d0CBoEDSCBkGDoEHQIGgEDYIGQcPBmWpNN2rJC67dvDVM5t85d7Yapd2Ml958day/sC+qzewFP4zW9X/25bfR/ELzqZoTGrccIGgQNAgaBI2gQdAgaBA0CJoJMtX7Z1D0H+g+6EXz717ZiOY/vrBa9Pp3rv5S9P0X3jhe9P1v/XSn6Od/7vlny37+/b+c0LjlAEGDoEHQIGgEDYIGQYOgQdBMklq9Xo9ecGT2UDR/b28/eo7H0tJS0T/4tbW1aP79i+9F89e/W4/mz6xk1/PBhx9F85+vrxf9PDudTjT/XPtw9JyNO90HTmjccoCgQdAgaBA0ggZBg6BB0CBoKrscB6fRaETzg8FgWPJ6zq9lz/E41VuO5l9uvxjNf9/9MZrfbGW/KXNtfaP091sLv18nNAgaQYOgQdAgaBA0ggZBg6BB0FA9vl2O0lpzzWi+97A/nKQvuDXXrIWfjxMaBA2CBkEjaBA0CBoEDYJG0CBoeHz+A+7E2RxtciIvAAAAAElFTkSuQmCC","hp":"5","ar":"4","en":"200","cr":"5","hd":"4","w":"寒鸦","t":"愈战愈勇","sk":["枪神降临","狩猎领域"],"u":"10 元"},{"n":"机械姬","i":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAYAAAA9zQYyAAADdElEQVR42u3d/23aQBzG4XOVBcwIZgR3BDKCGSEZwRkBjxBGCCM0I5QRYIQwAp2gSG/VU4/yPH9f+HUfWZbyla8ruWtpS1f59X3fO/q+3wr8RwSNoEHQIGgQNIIGQYOgQdAgaB5RV/t//ddr3dGArqs72vDj46OpDXvebqu+foP7ZZYDtxwgaBA0CBoEjaBB0CBoEDQImkfyVPsNLudztP65v0Trv06naP2yfEbrx3FsasPml/ds/bzJ3mD7mu3vbnaFBkGDoBE0CBoEDYIGQSNoEDQIGv6ep/Q5DF34YIXVen2tOZuxPh6j9fPQ3/WG9eHnP6+/R+uH088S7m9p6YwYV2jccoCgQdAgaAQNggZBg6BB0AgaijNWbpt30fJ+HLKXzx77UV6mMZydGJrasPQ5J/tDNuuyhF/3cgw3YHlzxgoIGkGDoEHQIGgQNIIGQYOgQdBQbp6xEs1m7MI32CxLtH68fkXrPw8Hu3jr9wxnM76mKVp/3K6y/Qo//1vYpys0bjlA0CBoEDSCBkGDoEHQIGgEDeX+Zzkil5f3aP0wb6p+gU04e5DOfmwaey7HMTxTJv19UumZLJclnObYv7pC45YDBA2CBkGDoBE0CBoEDYIGQVPMcvze5y47o2S+lKpniKT6vr/rDUs/f+3fs3Y/Ze8KjVsOEDQIGgQNgkbQIGgQNAgaBE0xy3HDtM9mA5bzpeoXmCs/96O1WYjalvS5GWk/QzaLciyu0LjlAEGDoEHQIGgEDYIGQYOgQdAUsxw3jOGRI+OUzVrsD8emZg/mua0zVg6HdLYkW9+HsxYv01j1jBhXaNxygKBB0CBoEDSCBkGDoEHQIGgeTPcHf3ONFl+v4WzGodScJTiHz9nIZyfqmqZstmQYhqqzNPM8ZcF1XdVGXaFxywGCBkGDoBE0CBoEDYIGQSNoKA/2XI7yYGeU1D7DJXVu7PdsbX9doXHLAYIGQYOgETQIGgQNggZBI2gojzfLET0nYbVeN/Ucj83YP9QG3/tzNtIeXKFxywGCBkGDoBE0CBoEDYIGQSNouHNd+r/y+A3y//VX/UBfp1Op+RyM9EyT2q+/Wq+bOqendm+u0LjlAEGDoEHQCBoEDYIGQYOgETQUsxz/evajtDQr0uIeV/0xG+vHFRq3HCBoEDQIGkGDoEHQIGgQNIKGO/cLuc2ybHyw+SYAAAAASUVORK5CYII=","hp":"3","ar":"6","en":"200","cr":"5","hd":"4","w":"极电双星","t":"充能协议","sk":["虹烬共鸣"],"u":"10 元"},{"n":"船长","i":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAYAAAA9zQYyAAADKklEQVR42u3d0Y2iUBSA4cvGBrAEtgQsgS1BS3BK0BK0BC1BW6CEoYSlBCmBfd2XNTmbufEyft/zHYaBP4RkTi7VPM8poqqqFDSnvKrCzqc01ZLvV7TPHwm+EUEjaBA0CBoEjaBB0CBoEDQImne0Ku2Eft+60Pqfuz70z/5b22Y9/+3nIbT+vjlnPZ/dMMyZr78nNAgaBI2gQdAgaBA0CBpBg6BB0PB1Vrn32YjOBkTtmyYteTajPdSh9cN5Kur65J69qYKBekLjlQMEDYIGQSNoEDQIGgQNgkbQkOzL8VR/H0Pru21T1AUqbTajNNH76wkNgkbQIGgQNAgaBI2gQdAgaBA0PFWlzPtsfFzz/gGXfWz9+RicLanrom5YP8VmPw6nZtH3K/oNF09ovHKAoEHQIGgEDYIGQYOgQdAIGtKbzXI0mb/Zkfv40VmCZrsv6oaN92tRsxnjOBZ1fE9ovHKAoEHQIGgEDYIGQYOgQdAIGpJZjpcq7XyWLvdshlkOEDSCBkGDoEHQIGgEDYIGQYOg4alV9Afaesp6Ql0T+6ZJPw5Zjx/Vj1NwVmEqKog6PEuT93qOntB45QBBg6BB0CBoBA2CBkGDoEHQJPtyPLNtY/+7vw/TW13Q6PUpbZYjt30X20fl425fDrxygKBB0CBoEDSCBkGDoEHQIGiSfTnS62YborMfj8cjtH5zvofW3+rYvh/D0IfW9ymZ/fCEBkEjaBA0CBoEDYJG0CBoEDQIGtJf+3JEZd3H43a5xM6m3YaWn4fYbMYh/JWPsmx+7Yo6n//YpqXyhMYrBwgaBA2CBkEjaBA0CBoEDYImmeVIXzXL8Xnahw7edl1o/RTcp6Ju6qKOv3RDH9tZZHO8muUAQSNoEDQIGgQNgkbQIGgQNAga/q2a5zn2A1W16NkP0qJmM6J9ekLjlQMEDYIGQSNoEDQIGgQNgkbQkN5sliP8CzLPfkQ9Ho+sf+94PYbWN/tT1vNZr9dF7e2SuzdPaLxygKBB0CBoBA2CBkGDoEHQCBqSWY5Xz36kkmZFvsl3dPJdfLMcIGgEDYIGQYOgQdAIGgQNggZBwzN/AAtUrJ8JdOkBAAAAAElFTkSuQmCC","hp":"6","ar":"5","en":"200","cr":"5","hd":"4","w":"刀与火铳","t":"爆炸狂欢","sk":["炸桶派对","冲啊！逐浪号！"],"u":"15000 宝石"},{"n":"阴阳家","i":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAYAAAA9zQYyAAADrUlEQVR42u3dzYtNcRjA8d8VzsJCWYiUhoQ7JXcWysswljSpsaPQNGVHEqvZilKzw2pKYygWirKwNd5LGiJnSNyNRhZEWWBx/QdTj+6Pc93PZ/3MfTvfTqfm6ZxaURSpw7US7VTr5A8/z/HjfyJoBA2CBkGDoBE0CBoEDYIGQdON5qf8uxC1nLsZ9Xo99OLXbtwOzU9OXg7NHzp0sFKvv2/v7tB8WZatTt4VcYbGJQcIGgQNgkbQIGgQNAgaBI2gocPViqII/e/+06uR0Bss7b2YqvT60d2PTleWZWj+znhsV6R324Ksxyu6++EMjUsOEDQIGgSNoEHQIGgQNAgaQUPq/Pty1IL/i8+6+3H2yqrQ/POZZmh+aupuaH5gYEfWA1C1zzM9/Sw0v7N3KLkvBwgaBI2gQdAgaBA0CBpBg6BB0JD+2fMuovfxODF6KuV8hkjVdiG6TXT3Y3j/kPtygKARNAgaBA2CBkEjaBA0CBoEDWnOZ6xE/6aV874ZUet6llXqB33d/Jhy7kLs27urUp8/auP6HrscIGgEDYIGQYOgQdAIGgQNggZBQ5rzGSuh3YyJqzcr9QWal8ZC8z8GDqQq3aciVWzXIvr5+/oaKWc/w/uHWs7QuOQAQYOgQdAgaAQNggZBg6BB0KTu2uWolGLqSuqm3YzN317Gvm9qqNYZGkGDoEHQIGgQNIIGQYOgQdAgaJJdjqo6efpC1tc/1784NL9iy9bQ/LuF1dpF6fTdEmdoXHKAoEHQIGgEDYIGQYOgQdAIGpJdjrY6ev9raP7W+KnQ/JEzEym2m7E26/dd/fNdaP749Teh+fOjw6H5PYcfhObHBpyhQdAgaAQNggZBg6BB0AgaBA2ChjaqFUUR/ZtWZPj5TDPlfMZK9D4YzO3Do4eh+YcrB0PzI7v7wo06Q+OSAwQNggZBg6ARNAgaBA2CBkHTRebX6/XQbkZZlqE3ePr+S2i+f/BYaH42+IWXf36S9Qf9fu9xaH7R9s1ZP8/skk2xM9xgbD69eOsMDYIGQSNoEDQIGgQNgkbQIGgQNLRPrdFotHK+QXT34874waxfuHfbgq46wK8e/Mr6+jsPX856nw1naFxygKBB0CBoEDSCBkGDoEHQIGhS9+1y5H6PrPf9iLp4ezo0379hTaUO2P3gfTD+4JkmldrNcIbGJQcIGgQNggZBI2gQNAgaBA2CJtnlSO3czfgb3yHFdkVa3XaMnaFB0CBoEDQIGkGDoEHQIGgQNIKGjvEb1VqtZ9Piom0AAAAASUVORK5CYII=","hp":"5","ar":"5","en":"180","cr":"5","hd":"4","w":"阴阳","t":"阴阳流转","sk":["明昼拳"],"u":"10 元"},{"n":"枪械专家","i":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAYAAAA9zQYyAAAHIklEQVR42u3db2hVdRzH8e/axAdWaKM256X90RoYUWjkNt2DIl1Ncg/EcoJCZDDRtWVQUMFYSFGkM9aqB0aU4ULpgT3YdQYFrf2DCiFYaDi3MWuXHhjUHpjZ7Xm/72/8fvzuOTu79/16+NvvnnvO7ofD+f5+5/yOCAAAAACgYBUldseKirKufbPZbBE/ZX78z0P34RZ+RuQTAg0CDRBoIAYlSS1GZh9/Qu2bOpfmV4vRAr9DNqRQtBV/2vf5/OacocElB0CgAQINEGgUsJKlNsVsqYKzTIlHY9W2Nv0PHiMPPqNYnKEBAg0CDRBoIAFT3z7TnXEXkGqRwnS45OKe4/ljZyPZrpYnW7G54nBLUJY4Q4NLDoBAAwQaINAQRjkk5GZvCRwREZ8pV4/qfMXhlizT4e6unf/QaPtiQoJ/B87QAIEGCDQINCBLaykwnynMXPApPPZ3tjkVMwsUq+JaKPrcKx4qzn149+7w33Hn+rAC/8Rx/TfrmElzhgYINAg0QKABAg1I9Aue+zy9u6ppa9COnej5KpKK22edNG004I3rPzp/vqamJpE/+ujoqPPx+vxvxWMUyzaa4TMCo22DMzS45AAINECgAYluKTCfaev9TWbbtcFoCr2KMwPOfXu7zbZ/TzerfbUCsGvoH7Vv27rfnffhrJQbbS0y59x3eOxOte/mOnMfjvaZt7yXTZbpZ7enzP9jRZfl/3hfs8Q1/W4rIHkLFrjkAAg0QKABAg3I/2azzVGOXNwALhHdLH75uSGjrXHbn2rfofO3OfVdva5c/bw2onFqcLna99uDs87H8NLY/Ubb23U/OffVRjNE9BGNPU3XnY/hlyM3jbbT78+rfbX/Y+jIh4g+osHaduCSAyDQAIEGEvLUd5zFoq1Q1Ka5teLPpwC03bdcvGfaqcgSWVpT37Zj6G50XxlOKxYvvNAYyXQ2Z2hwyQEQaIBAAwQakFie+raZ7zkmcT3hbbvB3zalLY6jHHs/uSRxTX0Pv3i7++eHL0tcU982ryzfILme4pYcrAfIGRpccgAEGiDQQIRT3xLRG7Mk8Clz2/JcWrGnTWffPFUprlPfPoWTTxG6++pK589/vuaPoO/Xil0Rfer7nteK1b7ftf8qcd0awVPf4JIDINAAgQYK8H5oG60AtBUuWrE3OTkZ9P2hM2RJkIs1rm1rTEuMbwjjDA0uOQACDRBogEADEsv90FGpr68X15ELrULX+sY9crFpb63RlvrhokTxbnTtu8ZPXgweEclkMpLrJ7Y5QwMEGgQaINBA/EokoinIHCxcHVyAxlkA+qxxPbvI32X7vE+xyRkaINAAgQaBBgg0IEt6lCMJfG7Qdx3R8Kn6fUYYbMoaNjiPfPhMibt+l1i2qR7bhP4/7JC0cIYGCDRAoEGgAYpCiftJ30wm4/wqZ63I8Zne9SkAfba7w7V4W6CA09xobzXavjzQL1FMs3fMcIYGCDRAoEGgAQINyBJ+6jsRO6zc+O+z5l7o1PXsxlq1feVjh4y2W99qF9cRkR0ftKp9l/X2O41miOgjGtrx/vVyr/p52/66Sp1LL/qDIZyhwSUHQKABAg1Ift8P7UMttHr7gwpA2xR1ttFcdqz0m4f1/WpfKyHT2T7HWzpuvkb570Z9EfPUI+nY3mbGGRog0CDQAIEGCDQgeTnKEdVC6pkRc7HuVFTHMPiZ0Ta3yX00Y1ltg9pe+ulJ521o36e1afvKGRog0ACBBgg0KAoTJRfvFdfe9pTyuB/650sZZeo7muMNLf7ipt37zFuwAAINEGgQaEB4SHYxZg9tBWTHTNqpr8/60NqrhhdcyiuBqrfvU9u1e5+T8OArZ2hwyQEQaIBAAwQakIJZCkwCp8+10RCbj3fpT2F3fz/ivI3y8nLnvscfrTfaOr8eVfvOzc0ZbV0PmXP1z5zpT+T73TlDAwQaBBog0ABFYaIevq2qrgz6fp/iz0Yr9Hy2q31+6sp0XhSAnKHBJQdAoAECDRBooHBGOUJHQ0LfrrUmPeD8+eqaquDjuDI5pR2b5ONoBmdocMkBEGiAQAMUhZG/WrmneEJCprlbr96h9r1ryiwWG5ub1b5DA+59tafUtXu9KQoBAg0QaIBAAwQawoLnsvRHNA6OrDb67XzdsoGJ9c7r4GnePHpBbX++SJv6toyorK3SdkztemV6ymnqmzM0QKABAg0QaKAgikLNvbsfNNpSlqXAxl7tNNpueCxsvqVOvx+6TynUbE9ia/sQurh69fZ9WZYCAwg0QKABAg0QaAg3+BfQ2nZbeiuMtgc2um+yr+G34JED7Rje+2hM7Xvg6RqnbW7e+qTaPjY6zigHQKABAg0QaAhT33nDtaAJLR7jPoZDz9ap+/vOkUqnp9G14o8FzwECDRBogECDQAPC1DdT5JKUm+Ndj4O17QACDRBogEADAAAAAAAA+eU/b4NAtb6Bg0IAAAAASUVORK5CYII=","hp":"4","ar":"5","en":"200","cr":"5","hd":"3","w":"编号041","t":"枪械回响","sk":["火力增援"],"u":"15000 宝石"},{"n":"厨娘","i":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAYAAAA9zQYyAAADxUlEQVR42u3dz4uMcRzA8e/40bhta1da5DBLaqTUxG1PJIc92BOlKG0rKT9K4eDCYSnyo+RHHCjhIgdSihTJZWsjU2p3Dhs27UZuIo2/wNan9mufMa/X+bNPz8zz7ump/fRMqVwuJ2bULNj5lFySv5vnK0DQIGgQNAgaQYOgQdAgaBA0gobWtiDZnZjRjx+ThfpyFi3qsVviDo1HDhA0CBoEDYJG0CBoEDQIGgRNssuR/tFuRr3+KHTwSqWWgrsQoflGYyTr+USPnzLvokTPp1rtbxZp98MdGo8cIGgQNAgaQYOgQdAgaBA0goYWV/oHv7GSdZcjt+huRm65dz+iqtX+ZJcDBA2CRtAgaBA0CBoEjaBB0CBoSHP5Xo7Qbsbyhb9Tzt2A+/cvhubXrettqwv87t14aH779oMp5/X99Gt+1vd4uEPjkQMEDYIGQSNoEDQIGgQNgkbQkNrvvRyh/8WvX9md9QNMTX7JevwlPUsLdcFa/fOOTkwnuxwgaAQNggZBg6BB0AgaBA2CBkFDmum9HFl3M3pW5N0NeLNjT2i+9/xwoc4/Zd7lGD98PDQ/8OpxoT7v6MR00x0ajxwgaBA0CBoEjaBB0CBoEDQImuQ3VmbN5McvhdqduHH0bmj+0vPhQl2w6Pmnn28LdX3doUHQCBoEDYIGQYOgETQIGgQNgoY0q7sc0fdCRH+zY9nGq6H51c9uBT/Bi9B011SxdhWGnrzIevwtfVeDuxwDmX8jZr47NB45QNAgaBA0CBpBg6BB0CBoEDTJLsffbd3/OjQ/8iD2v/6nL2O7GfcubQvNN/ZeD82fy3wBBk/WQ/MdZwdD85VrQ6H5HQdi339X5n5uXuhzh8YjBwgaBA2CBkEjaBA0CBoEDYImtdkuRynF/rfejMyvX9mdYu+F2B2ar9U2hOYrnWdC89+P1At1wTZ3fgvNd9Y2B7//jhTb1XmYcu5mRPt0h8YjBwgaBA2CRtAgaBA0CBoEjaChxZXK5XL0b7LucgzvupD1A4+v2pL1+O+vPAvNr923Kev59I49zXr847cPheZHJ6btcoCgETQIGgQNggZBI2gQNAgaBA1pVnc5Us7dj3r9UejglUotNL//2FhbXeDLp1eF5huNkdB8tdqfdTfDHRqPHCBoEDQIGgSNoEHQIGgQNAiaZJdjrjVzHjy6K/J554nQ/JI1i0PzUx++huaX3TmVMu9aFGo3wx0ajxwgaBA0CBoEjaBB0CBoEDQImmSX43/XbLdr7A4NggZBg6BB0AgaBA2CBkGDoBE0tIw/qKuiWq8dJe4AAAAASUVORK5CYII=","hp":"5","ar":"5","en":"180","cr":"5","hd":"4","w":"传说锅铲","t":"地牢美食家","sk":["神秘炖锅"],"u":"15000 宝石"}];
+const NUM = ['一', '二', '三'];
+
+const $ = (s) => document.querySelector(s);
+const card = $('#card'), imgEl = $('#img'), nameEl = $('#name');
+const skBig = $('#skbig'), skChips = $('#skchips');
+const hpEl = $('#hp'), arEl = $('#ar'), enEl = $('#en'), crEl = $('#cr'), hdEl = $('#hd');
+const wpEl = $('#wp'), tlEl = $('#tl'), unEl = $('#un'), tagEl = $('#tag');
+const spinBtn = $('#spin'), uniqEl = $('#uniq'), resetBtn = $('#reset'), soundBtn = $('#sound');
+const reskillBtn = $('#reskill');
+const metaEl = $('#meta'), histEl = $('#history'), gridEl = $('#grid'), toastEl = $('#toast');
+
+const LS_KEY = 'sk-draw-excluded-v1';
+let excluded = new Set();
+let drawn = new Set();
+let history = [];          // [{n, s}]
+let rolling = false;
+let soundOn = true;
+let current = CH[0];
+let pickIdx = 0;
+
+try {
+  const raw = localStorage.getItem(LS_KEY);
+  if (raw) JSON.parse(raw).forEach(n => excluded.add(n));
+} catch (e) {}
+
+function saveExcluded() {
+  try { localStorage.setItem(LS_KEY, JSON.stringify([...excluded])); } catch (e) {}
+}
+
+/* ---------- 音效 ---------- */
+let ac = null;
+function beep(freq, dur, type, vol) {
+  if (!soundOn) return;
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    if (ac.state === 'suspended') ac.resume();
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = type || 'square';
+    o.frequency.value = freq;
+    const t = ac.currentTime;
+    g.gain.setValueAtTime(vol == null ? 0.05 : vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(ac.destination);
+    o.start(t); o.stop(t + dur + 0.02);
+  } catch (e) {}
+}
+function tickSound() { beep(900 + Math.random() * 500, 0.032, 'square', 0.026); }
+function winSound() {
+  beep(660, 0.11, 'triangle', 0.06);
+  setTimeout(() => beep(880, 0.13, 'triangle', 0.06), 110);
+  setTimeout(() => beep(1320, 0.22, 'triangle', 0.05), 250);
+}
+
+/* ---------- 渲染 ---------- */
+function fitBigSkill(text) {
+  skBig.classList.remove('long', 'mid');
+  const n = [...text].length;
+  if (n >= 9) skBig.classList.add('long');
+  else if (n >= 7) skBig.classList.add('mid');
+}
+
+function paint(c, idx) {
+  current = c;
+  pickIdx = idx == null ? 0 : idx;
+  if (pickIdx >= c.sk.length) pickIdx = 0;
+
+  imgEl.src = c.i;
+  imgEl.alt = c.n;
+  nameEl.textContent = c.n;
+  nameEl.classList.toggle('small', c.n.length > 5);
+
+  const sk = c.sk[pickIdx] || '无技能';
+  skBig.textContent = c.sk.length ? sk : '无技能';
+  fitBigSkill(skBig.textContent);
+
+  skChips.innerHTML = '';
+  c.sk.forEach((s, i) => {
+    const d = document.createElement('span');
+    d.className = 'skc' + (i === pickIdx ? ' on' : '');
+    d.textContent = (c.sk.length > 1 ? NUM[i] + '·' : '') + s;
+    skChips.appendChild(d);
+  });
+
+  hpEl.textContent = c.hp;
+  arEl.textContent = c.ar;
+  enEl.textContent = c.en;
+  crEl.textContent = c.cr;
+  hdEl.textContent = c.hd;
+  wpEl.textContent = c.w;
+  tlEl.textContent = c.t;
+  unEl.textContent = c.u;
+}
+
+function toast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => toastEl.classList.remove('show'), 1600);
+}
+
+function poolAll() { return CH.filter(c => !excluded.has(c.n)); }
+function poolLeft() {
+  const all = poolAll();
+  return uniqEl.checked ? all.filter(c => !drawn.has(c.n)) : all;
+}
+
+function updateMeta() {
+  const all = poolAll().length;
+  const left = poolLeft().length;
+  let s = '池子 <b>' + all + '</b> 人';
+  if (uniqEl.checked) s += ' · 本轮已抽 <b>' + drawn.size + '</b> · 还剩 <b>' + left + '</b>';
+  if (all === 0) s = '池子空了，点下面「调整池子」放回来几个';
+  metaEl.innerHTML = s;
+}
+
+function renderHistory() {
+  histEl.innerHTML = '';
+  history.slice(0, 8).forEach((h, i) => {
+    const d = document.createElement('span');
+    d.className = 'chip' + (i === 0 ? ' now' : ' old');
+    d.textContent = h.n + (h.s ? ' · ' + h.s : '');
+    histEl.appendChild(d);
+  });
+}
+
+function buildGrid() {
+  gridEl.innerHTML = '';
+  CH.forEach(c => {
+    const b = document.createElement('button');
+    b.className = 'cell' + (excluded.has(c.n) ? ' off' : '');
+    b.title = c.n;
+    b.innerHTML = '<img src="' + c.i + '" alt=""><span>' + c.n + '</span>';
+    b.addEventListener('click', () => {
+      if (rolling) return;
+      if (excluded.has(c.n)) excluded.delete(c.n);
+      else {
+        if (poolAll().length <= 1) { toast('至少留一个在池子里'); return; }
+        excluded.add(c.n);
+      }
+      b.classList.toggle('off');
+      saveExcluded();
+      updateMeta();
+    });
+    gridEl.appendChild(b);
+  });
+}
+
+/* ---------- 抽 ---------- */
+function spin() {
+  if (rolling) return;
+  const left = poolLeft();
+  if (!left.length) {
+    if (!poolAll().length) { toast('池子是空的'); return; }
+    drawn.clear();
+    toast('本轮已抽完，自动开新一轮');
+    updateMeta();
+    return setTimeout(spin, 60);
+  }
+
+  rolling = true;
+  spinBtn.disabled = true;
+  card.classList.remove('landed', 'hot');
+  tagEl.textContent = '命运的齿轮…';
+
+  const winner = left[Math.floor(Math.random() * left.length)];
+  const winIdx = Math.floor(Math.random() * Math.max(1, winner.sk.length));
+  const steps = 16 + Math.floor(Math.random() * 7);
+  let i = 0;
+
+  (function tick() {
+    if (i < steps) {
+      const c = left[Math.floor(Math.random() * left.length)];
+      paint(c, Math.floor(Math.random() * Math.max(1, c.sk.length)));
+      tickSound();
+      const p = i / steps;
+      const delay = 38 + Math.pow(p, 2.6) * 250;
+      i++;
+      setTimeout(tick, delay);
+    } else {
+      paint(winner, winIdx);
+      card.classList.add('landed', 'hot');
+      winSound();
+      tagEl.textContent = '就这套了，进地牢吧';
+      history.unshift({ n: winner.n, s: winner.sk[winIdx] || '' });
+      history = history.slice(0, 12);
+      if (uniqEl.checked) drawn.add(winner.n);
+      renderHistory();
+      updateMeta();
+      rolling = false;
+      spinBtn.disabled = false;
+    }
+  })();
+}
+
+function rerollSkill() {
+  if (rolling) return;
+  if (!current.sk.length) { toast('这角色只有一个技能'); return; }
+  if (current.sk.length === 1) { toast('「' + current.n + '」只有一个技能，换不了'); return; }
+
+  rolling = true;
+  spinBtn.disabled = true;
+  card.classList.remove('landed');
+  tagEl.textContent = '换一个技能…';
+
+  const n = current.sk.length;
+  let target = Math.floor(Math.random() * n);
+  if (target === pickIdx) target = (target + 1 + Math.floor(Math.random() * (n - 1))) % n;
+
+  const steps = 8;
+  let i = 0;
+  (function tick() {
+    if (i < steps) {
+      paint(current, Math.floor(Math.random() * n));
+      tickSound();
+      i++;
+      setTimeout(tick, 45 + i * 14);
+    } else {
+      paint(current, target);
+      card.classList.add('landed');
+      winSound();
+      tagEl.textContent = '技能换好了';
+      if (history.length) history[0] = { n: current.n, s: current.sk[target] };
+      renderHistory();
+      rolling = false;
+      spinBtn.disabled = false;
+    }
+  })();
+}
+
+/* ---------- 事件 ---------- */
+spinBtn.addEventListener('click', spin);
+reskillBtn.addEventListener('click', rerollSkill);
+uniqEl.addEventListener('change', () => { drawn.clear(); updateMeta(); });
+
+resetBtn.addEventListener('click', () => {
+  if (rolling) return;
+  drawn.clear();
+  history = [];
+  renderHistory();
+  updateMeta();
+  tagEl.textContent = '按一下，角色和技能一起抽';
+  toast('本轮记录已清空');
+});
+
+soundBtn.addEventListener('click', () => {
+  soundOn = !soundOn;
+  soundBtn.textContent = soundOn ? '🔊' : '🔇';
+  if (soundOn) beep(880, 0.08, 'triangle', 0.05);
+});
+
+$('#enableAll').addEventListener('click', () => {
+  excluded.clear();
+  saveExcluded();
+  buildGrid();
+  updateMeta();
+  toast('全部角色已放回池子');
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.code === 'Space' || e.code === 'Enter' || e.key === ' ') {
+    const t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'BUTTON' || t.tagName === 'SUMMARY')) return;
+    e.preventDefault();
+    spin();
+  }
+});
+
+document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
+
+/* ---------- 启动 ---------- */
+buildGrid();
+renderHistory();
+updateMeta();
+const first = CH[Math.floor(Math.random() * CH.length)];
+paint(first, Math.floor(Math.random() * Math.max(1, first.sk.length)));
+tagEl.textContent = '按一下，角色和技能一起抽';
+
+CH.forEach(c => { const im = new Image(); im.src = c.i; });
+</script>
+</body>
+</html>
