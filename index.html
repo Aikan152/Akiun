@@ -121,6 +121,7 @@
   .wlab{font-size:10px;color:#c9a860;letter-spacing:.1em}
   .wname2{color:#fff;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .wq2{font-size:10px;padding:1px 5px;border-radius:5px;border:1px solid;flex:0 0 auto}
+  .pcard.wide .pw{justify-content:flex-start;flex:0 1 auto;max-width:42%}
   .pw{display:flex;align-items:center;justify-content:center;gap:3px;font-size:9px;color:#cfc4ea;margin-top:2px;width:100%;min-width:0;padding:0 3px;box-sizing:border-box}
   .pw span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
   .pw img{width:14px;height:14px;image-rendering:pixelated;flex:0 0 14px}
@@ -132,7 +133,9 @@
   .seg button:disabled{opacity:.45;cursor:default}
 
   /* 多人结果 */
-  .mgrid{display:none;grid-template-columns:1fr 1fr;gap:9px}
+  .mgrid{display:none;grid-template-columns:repeat(4,1fr);gap:9px}
+  .mgrid .pcard{grid-column:span 2}
+  .mgrid .pcard.c3{grid-column:2 / span 2}
   .mgrid.show{display:grid}
   .card.hide{display:none}
   .pcard{
@@ -152,7 +155,10 @@
   }
   .pcard.has .ph{display:none}
   .pcard.wide .ph{width:56px;height:56px;font-size:18px}
-  .pcard.wide .col{align-items:flex-start}
+  .pcard.wide .col{align-items:flex-start;flex:1 1 auto;min-width:0;max-width:100%}
+  .pcard.wide .pn,.pcard.wide .ps,.pcard.wide .ptalk{
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;text-align:left;
+  }
   .pcard .ptalk{font-size:9.5px;color:#9d92c4;line-height:1.25;text-align:center;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:-1px}
   .pcard .pn{font-size:14.5px;font-weight:800;color:#fff;text-align:center;line-height:1.2;text-shadow:0 1px 0 #3a1f00}
   .pcard .pn.long{font-size:11.5px}
@@ -835,11 +841,46 @@ function beep(freq, dur, type, vol) {
     o.start(t); o.stop(t + dur + 0.02);
   } catch (e) {}
 }
-function tickSound() { beep(900 + Math.random() * 500, 0.032, 'square', 0.026); }
-function winSound() {
-  beep(660, 0.11, 'triangle', 0.06);
-  setTimeout(() => beep(880, 0.13, 'triangle', 0.06), 110);
-  setTimeout(() => beep(1320, 0.22, 'triangle', 0.05), 250);
+function tickSound(pitch) {
+  beep((pitch || 900) + Math.random() * 160, 0.028, 'square', 0.022);
+}
+
+// 按档位给的落地音：T0 最高最亮，T4 最低最闷
+const TIER_SOUND = {
+  T0: { base: 1568, rise: [0, 4, 7, 12], type: 'square', vol: 0.05 },
+  T1: { base: 1319, rise: [0, 4, 7], type: 'square', vol: 0.048 },
+  T2: { base: 1047, rise: [0, 3], type: 'triangle', vol: 0.05 },
+  T3: { base: 784, rise: [0, -2], type: 'triangle', vol: 0.05 },
+  T4: { base: 392, rise: [0, -3, -7], type: 'sawtooth', vol: 0.045 }
+};
+
+function landSound(tier) {
+  const cfg = TIER_SOUND[tier] || TIER_SOUND.T2;
+  cfg.rise.forEach(function (semi, i) {
+    setTimeout(function () {
+      beep(cfg.base * Math.pow(2, semi / 12), 0.09, cfg.type, cfg.vol);
+    }, i * 70);
+  });
+}
+
+// 多人收尾：阵容好上扬，烂下滑
+function teamSound(list) {
+  const ranks = (list || []).map(function (m) {
+    const r = TIER_RANK[m.c && m.c.tier];
+    return r == null ? 2 : r;
+  });
+  const avg = ranks.length ? ranks.reduce(function (a, b) { return a + b; }, 0) / ranks.length : 2;
+  if (avg <= 1.2) {
+    [0, 4, 7, 12].forEach(function (semi, i) {
+      setTimeout(function () { beep(783 * Math.pow(2, semi / 12), 0.14, 'square', 0.045); }, i * 80);
+    });
+  } else if (avg >= 3.2) {
+    [0, -3, -8].forEach(function (semi, i) {
+      setTimeout(function () { beep(523 * Math.pow(2, semi / 12), 0.16, 'sawtooth', 0.045); }, i * 110);
+    });
+  } else {
+    beep(1046, 0.1, 'triangle', 0.045);
+  }
 }
 
 /* ---------- 渲染 ---------- */
@@ -1004,7 +1045,7 @@ function spinOne(left) {
       paint(winner, winIdx);
       if (useWEl.checked) setWeapon(pickWeapon(winner.w));
       card.classList.add('landed', 'hot');
-      winSound();
+      landSound(winner.tier);
       tagEl.textContent = talkLine(winner.tier, null, winner.n);
       if (uniqEl.checked) drawn.add(winner.n);
       pushHistory(winner.n + ' · ' + (winner.sk[winIdx] || ''));
@@ -1018,7 +1059,7 @@ function buildMultiGrid(n) {
   mgridEl.innerHTML = '';
   for (let i = 0; i < n; i++) {
     const d = document.createElement('div');
-    d.className = 'pcard' + (n % 2 === 1 && i === n - 1 ? ' wide' : '');
+    d.className = 'pcard' + (n === 3 && i === 2 ? ' c3' : '');
     d.innerHTML = '<img alt="" style="visibility:hidden"><div class="ph">?</div><div class="col"><div class="pn">待抽</div><div class="ps">—</div></div>';
     d.addEventListener('click', function () { rerollOne(i); });
     mgridEl.appendChild(d);
@@ -1100,10 +1141,10 @@ function spinMulti(n, left) {
               wl.innerHTML = (w.i ? '<img src="' + w.i + '" alt="">' : '') + '<span>' + w.name + '</span>';
             }
           }
-          beep(700 + k * 140, 0.1, 'triangle', 0.055);
+          landSound(m.c.tier);
           if (k === n - 1) {
             mtagEl.textContent = teamLine(n, multiState.filter(function (m) { return m.c; }));
-            winSound();
+            teamSound(multiState.filter(function (mm) { return mm.c; }));
             if (uniqEl.checked) multiState.forEach(mm => drawn.add(mm.c.n));
             pushHistory(labelMulti());
             done();
