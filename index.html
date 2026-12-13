@@ -445,7 +445,7 @@
   }
   .rankhint b{color:#fff}
   .tchip:active{transform:scale(.95)}
-  .tchip img{width:34px;height:34px;image-rendering:pixelated;display:block}
+  .tchip img{width:34px;height:34px;image-rendering:pixelated;display:block;pointer-events:none;-webkit-touch-callout:none;-webkit-user-drag:none;user-select:none}
   .tchip span{font-size:9.5px;color:#c6bbe4;line-height:1.1;text-align:center;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
   /* 角色格子的强度角标 */
@@ -1231,7 +1231,7 @@ function renderRankList() {
   cxBack.textContent = '✕ 关闭';
 
   const ORDER = ['T0', 'T1', 'T2', 'T3', 'T4'];
-  let h = '<div class="mnotes" style="margin-bottom:10px">按住头像 <b>0.3 秒</b>再拖到别的档位，<b>改动自动保存</b>；手滑一下是翻页，不会误触。<br>' +
+  let h = '<div class="mnotes" style="margin-bottom:10px">按住头像 <b>0.4 秒</b>再拖到别的档位，<b>改动自动保存</b>；手滑一下是翻页，不会误触。<br>' +
     '档位：<b>T0 夯</b> · <b>T1 顶级</b> · <b>T2 人上人</b> · <b>T3 NPC</b> · <b>T4 拉爆了</b></div>';
 
   ORDER.forEach(function (key) {
@@ -1345,6 +1345,7 @@ function onTouchMove(e) {
     return;
   }
   if (e.cancelable) e.preventDefault();
+  if (!rGhost) rGhostStart(t.clientX, t.clientY);
   rTrack(t.clientX, t.clientY);
 }
 
@@ -1361,6 +1362,7 @@ function openCharByName(name) {
 }
 
 function bindRankDrag(el) {
+  el.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   el.addEventListener('click', function (e) {
     if (rSuppressClick) { e.stopPropagation(); e.preventDefault(); return; }
     openCharByName(el.getAttribute('data-n'));
@@ -1386,8 +1388,7 @@ function bindRankDrag(el) {
     rTimer = setTimeout(function () {
       rArmed = true;
       try { if (navigator.vibrate) navigator.vibrate(12); } catch (err) {}
-      rGhostStart(rSX, rSY);
-    }, 300);
+    }, 450);
   }, { passive: true });
 }
 
@@ -1955,6 +1956,8 @@ function cxNavigate(kind, obj) {
 
 function cxBackToList() {
   syncHome();
+  if (cxTab === 'ranks') { renderRankList(); return; }
+  if (cxTab === 'talents' && cxKind === 'char') { renderTalentList(); return; }
   if (cxKind === 'char') renderCodexList();
   else if (cxKind === 'weapon') renderWeaponList();
   else if (cxKind === 'talent') renderTalentList();
