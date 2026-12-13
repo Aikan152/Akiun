@@ -435,7 +435,15 @@
   .tchip{
     width:54px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;
     background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.09);border-radius:9px;padding:5px 2px 4px;
+    touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
   }
+  .tchip.picked{border-color:var(--gold);box-shadow:0 0 0 2px rgba(255,207,74,.35);background:rgba(255,207,74,.12)}
+  .tchip.dragging{opacity:.35}
+  .rankhint{
+    display:none;font-size:11.5px;color:#ffd766;background:rgba(255,207,74,.1);
+    border:1px solid rgba(255,207,74,.35);border-radius:9px;padding:8px 10px;margin-bottom:10px;line-height:1.5;
+  }
+  .rankhint b{color:#fff}
   .tchip:active{transform:scale(.95)}
   .tchip img{width:34px;height:34px;image-rendering:pixelated;display:block}
   .tchip span{font-size:9.5px;color:#c6bbe4;line-height:1.1;text-align:center;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1185,6 +1193,7 @@ function setTab(t) {
   cxMode = null;
   cxFilter = 'all';
   cxStack = [];
+  rPick = null;
   syncHome();
   Array.prototype.forEach.call(cxTabs.children, function (b) {
     b.classList.toggle('on', b.getAttribute('data-tab') === t);
@@ -1214,6 +1223,8 @@ function saveTiers() {
   try { localStorage.setItem('sk-tiers-v1', JSON.stringify(tierMap)); } catch (e) {}
 }
 
+let rPick = null;   // 点选中的角色名（手机备用操作）
+
 function renderRankList() {
   applyTiers();
   cxDetail = null;
@@ -1222,8 +1233,9 @@ function renderRankList() {
   cxBack.textContent = '✕ 关闭';
 
   const ORDER = ['T0', 'T1', 'T2', 'T3', 'T4'];
-  let h = '<div class="mnotes" style="margin-bottom:10px">拖动头像换档，<b>改动自动保存</b>；点「恢复默认」回到初始排行。<br>' +
+  let h = '<div class="mnotes" style="margin-bottom:10px">拖动头像换档，<b>改动自动保存</b>；手机上拖不动就<b>点一下头像选中，再点目标等级</b>。<br>' +
     '档位：<b>T0 夯</b> · <b>T1 顶级</b> · <b>T2 人上人</b> · <b>T3 NPC</b> · <b>T4 拉爆了</b></div>';
+  h += '<div class="rankhint" id="rankHint"></div>';
 
   ORDER.forEach(function (key) {
     const list = CH.filter(function (c) { return (c.tier || '') === key; });
@@ -1232,7 +1244,7 @@ function renderRankList() {
       '<b>' + key + '</b><span>' + (TIER_DESC[key] || '') + '</span>' +
       '</div><div class="tiermembers" data-tier="' + key + '">' +
       list.map(function (c) {
-        return '<div class="tchip" data-n="' + c.n + '"><img src="' + c.i + '" alt=""><span>' + c.n + '</span></div>';
+        return '<div class="tchip' + (rPick === c.n ? ' picked' : '') + '" data-n="' + c.n + '"><img src="' + c.i + '" alt=""><span>' + c.n + '</span></div>';
       }).join('') + '</div></div>';
   });
 
@@ -1241,7 +1253,7 @@ function renderRankList() {
     h += '<div class="tierrow"><div class="tierlab" style="background:#5b5276;color:#fff">' +
       '<b>未排</b></div><div class="tiermembers" data-tier="">' +
       rest.map(function (c) {
-        return '<div class="tchip" data-n="' + c.n + '"><img src="' + c.i + '" alt=""><span>' + c.n + '</span></div>';
+        return '<div class="tchip' + (rPick === c.n ? ' picked' : '') + '" data-n="' + c.n + '"><img src="' + c.i + '" alt=""><span>' + c.n + '</span></div>';
       }).join('') + '</div></div>';
   }
 
@@ -1251,18 +1263,51 @@ function renderRankList() {
     tierMap = Object.assign({}, DEFAULT_TIERS);
     saveTiers();
     applyTiers();
+    rPick = null;
     renderRankList();
     toast('已恢复默认排行');
+  });
+  if (rPick) {
+    const bar = document.getElementById('rankHint');
+    if (bar) {
+      bar.style.display = 'block';
+      bar.innerHTML = '已选中 <b>' + rPick + '</b> · 点上面某个等级，把它放进去（再点一次取消）';
+    }
+  }
+  Array.prototype.forEach.call(cxBody.querySelectorAll('.tiermembers'), function (z) {
+    z.addEventListener('click', function () {
+      if (!rPick) return;
+      moveTo(rPick, z.getAttribute('data-tier') || '');
+    });
   });
   cxBody.scrollTop = 0;
 }
 
-/* ---------- 排行榜拖拽 ---------- */
+/* ---------- 排行榜：拖拽 + 点选移动 ---------- */
 let rDrag = null, rGhost = null, rZone = null, rMoved = false, rSX = 0, rSY = 0;
 
+function rCleanup() {
+  if (rGhost && rGhost.parentNode) rGhost.parentNode.removeChild(rGhost);
+  rGhost = null;
+  if (rZone) rZone.classList.remove('over');
+  rZone = null;
+  if (rDrag) rDrag.classList.remove('dragging');
+  rDrag = null;
+  rMoved = false;
+  document.removeEventListener('pointermove', rankMove);
+  document.removeEventListener('pointerup', rankDone);
+  document.removeEventListener('pointercancel', rankCancel);
+}
+
 function rankMove(e) {
-  if (!rGhost) return;
-  if (Math.abs(e.clientX - rSX) > 6 || Math.abs(e.clientY - rSY) > 6) rMoved = true;
+  if (!rDrag) return;
+  if (!rGhost) {
+    rGhost = rDrag.cloneNode(true);
+    rGhost.className = 'tchip tghost';
+    document.body.appendChild(rGhost);
+    rDrag.classList.add('dragging');
+  }
+  if (Math.abs(e.clientX - rSX) > 8 || Math.abs(e.clientY - rSY) > 8) rMoved = true;
   rGhost.style.left = e.clientX + 'px';
   rGhost.style.top = e.clientY + 'px';
   const el = document.elementFromPoint(e.clientX, e.clientY);
@@ -1272,49 +1317,56 @@ function rankMove(e) {
     rZone = z;
     if (rZone) rZone.classList.add('over');
   }
+  if (e.cancelable) e.preventDefault();
 }
 
-function rankUp(e) {
-  document.removeEventListener('pointermove', rankMove);
-  document.removeEventListener('pointerup', rankUp);
-  if (rGhost) { rGhost.remove(); rGhost = null; }
-  if (rZone) { rZone.classList.remove('over'); }
-  const el = document.elementFromPoint(e.clientX, e.clientY);
-  const z = el && el.closest ? el.closest('.tiermembers') : null;
-  const name = rDrag ? rDrag.getAttribute('data-n') : null;
-  if (rDrag) rDrag.classList.remove('dragging');
+function moveTo(name, t) {
+  if (!name) return;
+  tierMap[name] = t;
+  saveTiers();
+  applyTiers();
+  rPick = null;
+  renderRankList();
+  toast('已移到 ' + (t ? t + ' ' + (TIER_DESC[t] || '') : '未分档'));
+}
 
-  if (rMoved && z && name) {
-    const t = z.getAttribute('data-tier') || '';
-    tierMap[name] = t;
-    saveTiers();
-    renderRankList();
-    toast('已保存');
-  } else if (!rMoved && name) {
-    const c = CH.filter(function (x) { return x.n === name; })[0];
-    if (c) renderCodexDetail(c);
-  }
-  rDrag = null; rZone = null; rMoved = false;
+function rankDone(e) {
+  const name = rDrag ? rDrag.getAttribute('data-n') : null;
+  const zone = rZone;
+  const moved = rMoved;
+  rCleanup();
+  if (moved && zone && name) { moveTo(name, zone.getAttribute('data-tier') || ''); return; }
+  if (name) selectChip(name);
+}
+
+function rankCancel() { rCleanup(); }
+
+function selectChip(name) {
+  rPick = (rPick === name) ? null : name;
+  Array.prototype.forEach.call(cxBody.querySelectorAll('.tchip'), function (el) {
+    el.classList.toggle('picked', el.getAttribute('data-n') === rPick);
+  });
+  const bar = document.getElementById('rankHint');
+  if (bar) bar.style.display = rPick ? 'block' : 'none';
+  if (bar && rPick) bar.innerHTML = '已选中 <b>' + rPick + '</b> · 点上面某个等级，把它放进去（再点一次取消）';
 }
 
 document.addEventListener('pointerdown', function (e) {
   if (cxTab !== 'ranks' || !codexEl.classList.contains('show')) return;
   const chip = e.target.closest && e.target.closest('.tchip');
   if (!chip) return;
+  if (chip.classList.contains('tghost')) return;
   e.preventDefault();
+  rCleanup();
   rDrag = chip;
   rMoved = false;
   rSX = e.clientX;
   rSY = e.clientY;
-  rGhost = chip.cloneNode(true);
-  rGhost.className = 'tchip tghost';
-  rGhost.style.left = e.clientX + 'px';
-  rGhost.style.top = e.clientY + 'px';
-  document.body.appendChild(rGhost);
-  chip.classList.add('dragging');
+  try { chip.setPointerCapture(e.pointerId); } catch (err) {}
   document.addEventListener('pointermove', rankMove);
-  document.addEventListener('pointerup', rankUp);
-});
+  document.addEventListener('pointerup', rankDone);
+  document.addEventListener('pointercancel', rankCancel);
+}, { passive: false });
 
 let pFilter = '全部';
 
