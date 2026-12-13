@@ -435,7 +435,7 @@
   .tchip{
     width:54px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;
     background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.09);border-radius:9px;padding:5px 2px 4px;
-    touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+    -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;
   }
   .tchip.picked{border-color:var(--gold);box-shadow:0 0 0 2px rgba(255,207,74,.35);background:rgba(255,207,74,.12)}
   .tchip.dragging{opacity:.35}
@@ -1231,7 +1231,7 @@ function renderRankList() {
   cxBack.textContent = '✕ 关闭';
 
   const ORDER = ['T0', 'T1', 'T2', 'T3', 'T4'];
-  let h = '<div class="mnotes" style="margin-bottom:10px">按住头像拖到别的档位，<b>改动自动保存</b>；点一下头像看详情。<br>' +
+  let h = '<div class="mnotes" style="margin-bottom:10px">按住头像 <b>0.3 秒</b>再拖到别的档位，<b>改动自动保存</b>；手滑一下是翻页，不会误触。<br>' +
     '档位：<b>T0 夯</b> · <b>T1 顶级</b> · <b>T2 人上人</b> · <b>T3 NPC</b> · <b>T4 拉爆了</b></div>';
 
   ORDER.forEach(function (key) {
@@ -1267,11 +1267,13 @@ function renderRankList() {
   cxBody.scrollTop = 0;
 }
 
-/* ---------- 排行榜拖动（touch + mouse，点一下仍然是看详情） ---------- */
-let rDrag = null, rGhost = null, rZone = null, rMoved = false, rSX = 0, rSY = 0;
-let rSuppressClick = false;
+/* ---------- 排行榜拖动：长按 0.3 秒才启动，滑动优先 ---------- */
+let rDrag = null, rGhost = null, rZone = null, rMoved = false, rSX = 0, rSY = 0, rSrcTier = null;
+let rSuppressClick = false, rArmed = false, rTimer = null;
 
 function rCleanup() {
+  clearTimeout(rTimer); rTimer = null;
+  rArmed = false;
   if (rGhost && rGhost.parentNode) rGhost.parentNode.removeChild(rGhost);
   rGhost = null;
   if (rZone) rZone.classList.remove('over');
@@ -1286,15 +1288,19 @@ function rCleanup() {
   document.removeEventListener('touchcancel', onTouchEnd);
 }
 
+function rGhostStart(x, y) {
+  if (!rDrag || rGhost) return;
+  rGhost = rDrag.cloneNode(true);
+  rGhost.className = 'tchip tghost';
+  rGhost.style.left = x + 'px';
+  rGhost.style.top = y + 'px';
+  document.body.appendChild(rGhost);
+  rDrag.classList.add('dragging');
+}
+
 function rTrack(x, y) {
   if (!rDrag) return;
-  if (!rGhost) {
-    if (Math.abs(x - rSX) < 9 && Math.abs(y - rSY) < 9) return;
-    rGhost = rDrag.cloneNode(true);
-    rGhost.className = 'tchip tghost';
-    document.body.appendChild(rGhost);
-    rDrag.classList.add('dragging');
-  }
+  if (!rGhost) rGhostStart(x, y);
   rMoved = true;
   rGhost.style.left = x + 'px';
   rGhost.style.top = y + 'px';
@@ -1309,13 +1315,12 @@ function rTrack(x, y) {
 
 function rDrop() {
   const name = rDrag ? rDrag.getAttribute('data-n') : null;
-  const z = rZone, moved = rMoved;
-  if (moved) {
-    rSuppressClick = true;
-    setTimeout(function () { rSuppressClick = false; }, 500);
-  }
+  const z = rZone;
+  if (z && rSrcTier === (z.getAttribute('data-tier') || '')) { rCleanup(); return; }
+  rSuppressClick = true;
+  setTimeout(function () { rSuppressClick = false; }, 500);
   rCleanup();
-  if (moved && z && name) {
+  if (z && name) {
     tierMap[name] = z.getAttribute('data-tier') || '';
     saveTiers();
     applyTiers();
@@ -1325,17 +1330,30 @@ function rDrop() {
 }
 
 function onMouseMove(e) { e.preventDefault(); rTrack(e.clientX, e.clientY); }
-function onMouseEnd() { rDrop(); }
+function onMouseEnd() { if (rMoved) rDrop(); else rCleanup(); }
 
 function onTouchMove(e) {
   const t = e.touches[0];
   if (!t) return;
-  if (rMoved || Math.abs(t.clientX - rSX) > 9 || Math.abs(t.clientY - rSY) > 9) {
-    if (e.cancelable) e.preventDefault();
+  const dx = Math.abs(t.clientX - rSX), dy = Math.abs(t.clientY - rSY);
+  if (!rArmed) {
+    if (dx > 10 || dy > 10) {
+      // 这是滑动，交给浏览器滚动，不拖
+      clearTimeout(rTimer); rTimer = null;
+      rCleanup();
+    }
+    return;
   }
+  if (e.cancelable) e.preventDefault();
   rTrack(t.clientX, t.clientY);
 }
-function onTouchEnd() { rDrop(); }
+
+function onTouchEnd() {
+  const armed = rArmed;
+  clearTimeout(rTimer); rTimer = null;
+  if (armed) { rDrop(); return; }
+  rCleanup();
+}
 
 function openCharByName(name) {
   const c = CH.filter(function (x) { return x.n === name; })[0];
@@ -1358,10 +1376,18 @@ function bindRankDrag(el) {
     const t = e.touches[0];
     if (!t) return;
     rCleanup();
-    rDrag = el; rMoved = false; rSX = t.clientX; rSY = t.clientY;
+    rDrag = el; rMoved = false; rArmed = false;
+    const zz = el.closest ? el.closest('.tiermembers') : null;
+    rSrcTier = zz ? (zz.getAttribute('data-tier') || '') : null;
+    rSX = t.clientX; rSY = t.clientY;
     document.addEventListener('touchmove', onTouchMove, { passive: false });
     document.addEventListener('touchend', onTouchEnd);
     document.addEventListener('touchcancel', onTouchEnd);
+    rTimer = setTimeout(function () {
+      rArmed = true;
+      try { if (navigator.vibrate) navigator.vibrate(12); } catch (err) {}
+      rGhostStart(rSX, rSY);
+    }, 300);
   }, { passive: true });
 }
 
