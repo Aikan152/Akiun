@@ -1497,7 +1497,31 @@ function itemLabel(key) {
   return key || '';
 }
 
-function renderRankList() {
+
+/* ---------- 通用二次确认 ---------- */
+function confirmBox(msg, onOk) {
+  const old = document.getElementById('cfmBox');
+  if (old) old.remove();
+  const wrap = document.createElement('div');
+  wrap.id = 'cfmBox';
+  wrap.className = 'tp-mask';
+  wrap.innerHTML =
+    '<div class="tp-box">' +
+    '<div class="tp-title" style="line-height:1.6">' + msg + '</div>' +
+    '<button class="tp-item" id="cfmOk" style="justify-content:center;color:#ff8b6b;border-color:rgba(255,120,90,.5)">确定</button>' +
+    '<button class="tp-cancel" id="cfmNo">取消</button>' +
+    '</div>';
+  document.body.appendChild(wrap);
+  wrap.addEventListener('click', function (e) {
+    if (e.target === wrap || e.target.id === 'cfmNo') { wrap.remove(); return; }
+    if (e.target.id === 'cfmOk') { wrap.remove(); onOk(); }
+  });
+}
+
+let pendingFocus = null;
+
+function renderRankList(keepScroll) {
+  const keepY = keepScroll ? cxBody.scrollTop : 0;
   applyTiers();
   cxDetail = null;
   cxMode = null;
@@ -1591,7 +1615,18 @@ function renderRankList() {
       toast('已恢复默认');
     });
   });
-  cxBody.scrollTop = 0;
+  cxBody.scrollTop = keepY;
+  if (pendingFocus) {
+    const want = pendingFocus;
+    pendingFocus = null;
+    const chips = cxBody.querySelectorAll('.tchip');
+    for (let i = 0; i < chips.length; i++) {
+      if (chips[i].getAttribute('data-n') === want) {
+        try { chips[i].scrollIntoView({ block: 'center', behavior: 'auto' }); } catch (e) { chips[i].scrollIntoView(); }
+        break;
+      }
+    }
+  }
 }
 
 /* ---------- 排行榜拖动：长按 0.45 秒启动，点一下看详情 ---------- */
@@ -1664,7 +1699,8 @@ function rDrop() {
     curMap()[name] = z.getAttribute('data-tier') || '';
     saveCur();
     applyTiers();
-    renderRankList();
+    pendingFocus = name;
+    renderRankList(true);
     toast('已保存');
   }
 }
@@ -1728,7 +1764,8 @@ function rankMoveSelected(t) {
   saveCur();
   applyTiers();
   rSel = null;
-  renderRankList();
+  pendingFocus = name;
+  renderRankList(true);
   toast('已放到 ' + (t || '未排'));
 }
 
