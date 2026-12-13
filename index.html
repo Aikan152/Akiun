@@ -841,6 +841,7 @@ function beep(freq, dur, type, vol) {
     o.start(t); o.stop(t + dur + 0.02);
   } catch (e) {}
 }
+function winSound() { landSound('T1'); }
 function tickSound(pitch) {
   beep((pitch || 900) + Math.random() * 160, 0.028, 'square', 0.022);
 }
@@ -991,6 +992,10 @@ function done() {
   setSegDisabled(false);
   updateMeta();
 }
+
+// 任何未捕获错误都把界面解锁，避免整页卡死
+window.addEventListener('error', function () { try { done(); } catch (e) {} });
+window.addEventListener('unhandledrejection', function () { try { done(); } catch (e) {} });
 
 function pushHistory(label) {
   history.unshift({ label: label });
@@ -1188,11 +1193,14 @@ function rerollOne(i) {
       k++;
       setTimeout(t, 50 + k * 14);
     } else {
-      m.idx = target;
-      fillCard(i, m.c, target);
-      winSound();
-      if (history.length) { history[0].label = labelMulti(); renderHistory(); }
-      done();
+      try {
+        m.idx = target;
+        fillCard(i, m.c, target);
+        landSound(m.c.tier, true);
+        if (history.length) { history[0].label = labelMulti(); renderHistory(); }
+      } finally {
+        done();
+      }
     }
   })();
 }
@@ -1279,12 +1287,15 @@ function rerollSkill() {
       i++;
       setTimeout(tick, 45 + i * 14);
     } else {
-      paint(current, target);
-      card.classList.add('landed');
-      winSound();
-      tagEl.textContent = '技能换好了';
-      if (history.length) { history[0].label = current.n + ' · ' + current.sk[target]; renderHistory(); }
-      done();
+      try {
+        paint(current, target);
+        card.classList.add('landed');
+        landSound(current.tier);
+        tagEl.textContent = '技能换好了';
+        if (history.length) { history[0].label = current.n + ' · ' + current.sk[target]; renderHistory(); }
+      } finally {
+        done();
+      }
     }
   })();
 }
