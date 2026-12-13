@@ -854,11 +854,12 @@ const TIER_SOUND = {
   T4: { base: 392, rise: [0, -3, -7], type: 'sawtooth', vol: 0.045 }
 };
 
-function landSound(tier) {
+function landSound(tier, short) {
   const cfg = TIER_SOUND[tier] || TIER_SOUND.T2;
-  cfg.rise.forEach(function (semi, i) {
+  const seq = short ? cfg.rise.slice(0, 2) : cfg.rise;
+  seq.forEach(function (semi, i) {
     setTimeout(function () {
-      beep(cfg.base * Math.pow(2, semi / 12), 0.09, cfg.type, cfg.vol);
+      beep(cfg.base * Math.pow(2, semi / 12), short ? 0.07 : 0.09, cfg.type, cfg.vol);
     }, i * 70);
   });
 }
@@ -1141,15 +1142,15 @@ function spinMulti(n, left) {
               wl.innerHTML = (w.i ? '<img src="' + w.i + '" alt="">' : '') + '<span>' + w.name + '</span>';
             }
           }
-          landSound(m.c.tier);
+          landSound(m.c.tier, true);
           if (k === n - 1) {
             mtagEl.textContent = teamLine(n, multiState.filter(function (m) { return m.c; }));
-            teamSound(multiState.filter(function (mm) { return mm.c; }));
+            setTimeout(function () { teamSound(multiState.filter(function (mm) { return mm.c; })); }, 420);
             if (uniqEl.checked) multiState.forEach(mm => drawn.add(mm.c.n));
             pushHistory(labelMulti());
             done();
           }
-        }, k * 180);
+        }, k * 520);
       });
     }
   })();
