@@ -1193,7 +1193,6 @@ function setTab(t) {
   cxMode = null;
   cxFilter = 'all';
   cxStack = [];
-  rPick = null;
   syncHome();
   Array.prototype.forEach.call(cxTabs.children, function (b) {
     b.classList.toggle('on', b.getAttribute('data-tab') === t);
@@ -1223,7 +1222,6 @@ function saveTiers() {
   try { localStorage.setItem('sk-tiers-v1', JSON.stringify(tierMap)); } catch (e) {}
 }
 
-let rPick = null;   // 点选中的角色名（手机备用操作）
 
 function renderRankList() {
   applyTiers();
@@ -1233,9 +1231,8 @@ function renderRankList() {
   cxBack.textContent = '✕ 关闭';
 
   const ORDER = ['T0', 'T1', 'T2', 'T3', 'T4'];
-  let h = '<div class="mnotes" style="margin-bottom:10px">拖动头像换档，<b>改动自动保存</b>；手机上拖不动就<b>点一下头像选中，再点目标等级</b>。<br>' +
+  let h = '<div class="mnotes" style="margin-bottom:10px">按住头像拖到别的档位，<b>改动自动保存</b>；点一下头像看详情。<br>' +
     '档位：<b>T0 夯</b> · <b>T1 顶级</b> · <b>T2 人上人</b> · <b>T3 NPC</b> · <b>T4 拉爆了</b></div>';
-  h += '<div class="rankhint" id="rankHint"></div>';
 
   ORDER.forEach(function (key) {
     const list = CH.filter(function (c) { return (c.tier || '') === key; });
@@ -1244,7 +1241,7 @@ function renderRankList() {
       '<b>' + key + '</b><span>' + (TIER_DESC[key] || '') + '</span>' +
       '</div><div class="tiermembers" data-tier="' + key + '">' +
       list.map(function (c) {
-        return '<div class="tchip' + (rPick === c.n ? ' picked' : '') + '" data-n="' + c.n + '"><img src="' + c.i + '" alt=""><span>' + c.n + '</span></div>';
+        return '<div class="tchip" data-n="' + c.n + '"><img src="' + c.i + '" alt=""><span>' + c.n + '</span></div>';
       }).join('') + '</div></div>';
   });
 
@@ -1253,38 +1250,26 @@ function renderRankList() {
     h += '<div class="tierrow"><div class="tierlab" style="background:#5b5276;color:#fff">' +
       '<b>未排</b></div><div class="tiermembers" data-tier="">' +
       rest.map(function (c) {
-        return '<div class="tchip' + (rPick === c.n ? ' picked' : '') + '" data-n="' + c.n + '"><img src="' + c.i + '" alt=""><span>' + c.n + '</span></div>';
+        return '<div class="tchip" data-n="' + c.n + '"><img src="' + c.i + '" alt=""><span>' + c.n + '</span></div>';
       }).join('') + '</div></div>';
   }
 
   h += '<div class="rbtns"><button class="rbtn" id="rankReset">恢复默认</button></div>';
   cxBody.innerHTML = h;
+  Array.prototype.forEach.call(cxBody.querySelectorAll('.tchip'), bindRankDrag);
   cxBody.querySelector('#rankReset').addEventListener('click', function () {
     tierMap = Object.assign({}, DEFAULT_TIERS);
     saveTiers();
     applyTiers();
-    rPick = null;
     renderRankList();
     toast('已恢复默认排行');
-  });
-  if (rPick) {
-    const bar = document.getElementById('rankHint');
-    if (bar) {
-      bar.style.display = 'block';
-      bar.innerHTML = '已选中 <b>' + rPick + '</b> · 点上面某个等级，把它放进去（再点一次取消）';
-    }
-  }
-  Array.prototype.forEach.call(cxBody.querySelectorAll('.tiermembers'), function (z) {
-    z.addEventListener('click', function () {
-      if (!rPick) return;
-      moveTo(rPick, z.getAttribute('data-tier') || '');
-    });
   });
   cxBody.scrollTop = 0;
 }
 
-/* ---------- 排行榜：拖拽 + 点选移动 ---------- */
+/* ---------- 排行榜拖动（touch + mouse，点一下仍然是看详情） ---------- */
 let rDrag = null, rGhost = null, rZone = null, rMoved = false, rSX = 0, rSY = 0;
+let rSuppressClick = false;
 
 function rCleanup() {
   if (rGhost && rGhost.parentNode) rGhost.parentNode.removeChild(rGhost);
@@ -1294,79 +1279,91 @@ function rCleanup() {
   if (rDrag) rDrag.classList.remove('dragging');
   rDrag = null;
   rMoved = false;
-  document.removeEventListener('pointermove', rankMove);
-  document.removeEventListener('pointerup', rankDone);
-  document.removeEventListener('pointercancel', rankCancel);
+  document.removeEventListener('mousemove', onMouseMove);
+  document.removeEventListener('mouseup', onMouseEnd);
+  document.removeEventListener('touchmove', onTouchMove, { passive: false });
+  document.removeEventListener('touchend', onTouchEnd);
+  document.removeEventListener('touchcancel', onTouchEnd);
 }
 
-function rankMove(e) {
+function rTrack(x, y) {
   if (!rDrag) return;
   if (!rGhost) {
+    if (Math.abs(x - rSX) < 9 && Math.abs(y - rSY) < 9) return;
     rGhost = rDrag.cloneNode(true);
     rGhost.className = 'tchip tghost';
     document.body.appendChild(rGhost);
     rDrag.classList.add('dragging');
   }
-  if (Math.abs(e.clientX - rSX) > 8 || Math.abs(e.clientY - rSY) > 8) rMoved = true;
-  rGhost.style.left = e.clientX + 'px';
-  rGhost.style.top = e.clientY + 'px';
-  const el = document.elementFromPoint(e.clientX, e.clientY);
+  rMoved = true;
+  rGhost.style.left = x + 'px';
+  rGhost.style.top = y + 'px';
+  const el = document.elementFromPoint(x, y);
   const z = el && el.closest ? el.closest('.tiermembers') : null;
   if (z !== rZone) {
     if (rZone) rZone.classList.remove('over');
     rZone = z;
     if (rZone) rZone.classList.add('over');
   }
-  if (e.cancelable) e.preventDefault();
 }
 
-function moveTo(name, t) {
-  if (!name) return;
-  tierMap[name] = t;
-  saveTiers();
-  applyTiers();
-  rPick = null;
-  renderRankList();
-  toast('已移到 ' + (t ? t + ' ' + (TIER_DESC[t] || '') : '未分档'));
-}
-
-function rankDone(e) {
+function rDrop() {
   const name = rDrag ? rDrag.getAttribute('data-n') : null;
-  const zone = rZone;
-  const moved = rMoved;
+  const z = rZone, moved = rMoved;
+  if (moved) {
+    rSuppressClick = true;
+    setTimeout(function () { rSuppressClick = false; }, 500);
+  }
   rCleanup();
-  if (moved && zone && name) { moveTo(name, zone.getAttribute('data-tier') || ''); return; }
-  if (name) selectChip(name);
+  if (moved && z && name) {
+    tierMap[name] = z.getAttribute('data-tier') || '';
+    saveTiers();
+    applyTiers();
+    renderRankList();
+    toast('已保存');
+  }
 }
 
-function rankCancel() { rCleanup(); }
+function onMouseMove(e) { e.preventDefault(); rTrack(e.clientX, e.clientY); }
+function onMouseEnd() { rDrop(); }
 
-function selectChip(name) {
-  rPick = (rPick === name) ? null : name;
-  Array.prototype.forEach.call(cxBody.querySelectorAll('.tchip'), function (el) {
-    el.classList.toggle('picked', el.getAttribute('data-n') === rPick);
+function onTouchMove(e) {
+  const t = e.touches[0];
+  if (!t) return;
+  if (rMoved || Math.abs(t.clientX - rSX) > 9 || Math.abs(t.clientY - rSY) > 9) {
+    if (e.cancelable) e.preventDefault();
+  }
+  rTrack(t.clientX, t.clientY);
+}
+function onTouchEnd() { rDrop(); }
+
+function openCharByName(name) {
+  const c = CH.filter(function (x) { return x.n === name; })[0];
+  if (c) renderCodexDetail(c);
+}
+
+function bindRankDrag(el) {
+  el.addEventListener('click', function (e) {
+    if (rSuppressClick) { e.stopPropagation(); e.preventDefault(); return; }
+    openCharByName(el.getAttribute('data-n'));
   });
-  const bar = document.getElementById('rankHint');
-  if (bar) bar.style.display = rPick ? 'block' : 'none';
-  if (bar && rPick) bar.innerHTML = '已选中 <b>' + rPick + '</b> · 点上面某个等级，把它放进去（再点一次取消）';
+  el.addEventListener('mousedown', function (e) {
+    if (e.button !== 0) return;
+    rCleanup();
+    rDrag = el; rMoved = false; rSX = e.clientX; rSY = e.clientY;
+    document.addEventListener('mousemove', onMouseMove);
+    document.addEventListener('mouseup', onMouseEnd);
+  });
+  el.addEventListener('touchstart', function (e) {
+    const t = e.touches[0];
+    if (!t) return;
+    rCleanup();
+    rDrag = el; rMoved = false; rSX = t.clientX; rSY = t.clientY;
+    document.addEventListener('touchmove', onTouchMove, { passive: false });
+    document.addEventListener('touchend', onTouchEnd);
+    document.addEventListener('touchcancel', onTouchEnd);
+  }, { passive: true });
 }
-
-document.addEventListener('pointerdown', function (e) {
-  if (cxTab !== 'ranks' || !codexEl.classList.contains('show')) return;
-  const chip = e.target.closest && e.target.closest('.tchip');
-  if (!chip) return;
-  if (chip.classList.contains('tghost')) return;
-  e.preventDefault();
-  rCleanup();
-  rDrag = chip;
-  rMoved = false;
-  rSX = e.clientX;
-  rSY = e.clientY;
-  try { chip.setPointerCapture(e.pointerId); } catch (err) {}
-  document.addEventListener('pointermove', rankMove);
-  document.addEventListener('pointerup', rankDone);
-  document.addEventListener('pointercancel', rankCancel);
-}, { passive: false });
 
 let pFilter = '全部';
 
