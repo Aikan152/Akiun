@@ -393,6 +393,7 @@
   .skillrow{border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.03);border-radius:9px;padding:8px 10px}
   .shead{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:3px}
   .sord{font-size:10px;color:#8d82b4}
+  .sicon{width:26px;height:26px;image-rendering:pixelated;flex:0 0 26px;margin-right:2px}
   .sname{font-size:13.5px;font-weight:800;color:#fff}
   .scd{font-size:10px;color:#9d92c4;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:5px;padding:1px 5px}
   .stype{font-size:9.5px;color:#8fb8ff;background:rgba(90,150,255,.1);border:1px solid rgba(110,170,255,.24);border-radius:5px;padding:1px 5px}
@@ -2047,6 +2048,7 @@ function renderTalentList() {
   cxBody.scrollTop = 0;
 }
 
+
 function renderTalentDetail(t) {
   cxDetail = t;
   cxKind = 'talent';
@@ -2284,8 +2286,11 @@ function renderCodexDetail(c) {
 
   h += '<div class="cd-box"><h4>技 能</h4><div class="slist">';
   (c.skd || []).forEach(function (s, i) {
+    const sico = (typeof SKILL_ICON !== 'undefined' && SKILL_ICON[c.n + '|' + s.n]) || '';
     h += '<div class="skillrow">' +
-      '<div class="shead"><span class="sord">' + (c.sk.length > 1 ? NUM[i] + '技能' : '技能') + '</span>' +
+      '<div class="shead">' +
+      (sico ? '<img class="sicon" src="' + sico + '" alt="">' : '') +
+      '<span class="sord">' + (c.sk.length > 1 ? NUM[i] + '技能' : '技能') + '</span>' +
       '<span class="sname">' + s.n + '</span>' +
       (s.cd ? '<span class="scd">CD ' + s.cd + 's</span>' : '') +
       (s.t || []).map(function (x) { return '<span class="stype">' + x + '</span>'; }).join('') +
