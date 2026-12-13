@@ -437,6 +437,24 @@
     background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.09);border-radius:9px;padding:5px 2px 4px;
     -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;
   }
+  .tchip{position:relative}
+  .tmove{
+    position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;
+    border:1px solid rgba(255,207,74,.6);background:#2a2046;color:#ffd766;
+    font-size:12px;line-height:1;display:flex;align-items:center;justify-content:center;
+    cursor:pointer;padding:0;z-index:3;
+  }
+  .tmove:active{background:var(--gold);color:#3a1e00}
+  .tp-mask{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.62);display:flex;align-items:flex-end;justify-content:center;padding:14px}
+  .tp-box{width:100%;max-width:420px;background:#171130;border:1px solid rgba(255,207,74,.4);border-radius:16px;padding:13px;display:flex;flex-direction:column;gap:7px}
+  .tp-title{font-size:13px;color:#e7e0fb;text-align:center;margin-bottom:3px}
+  .tp-title b{color:var(--gold)}
+  .tp-item{display:flex;align-items:center;gap:9px;font:inherit;font-size:14px;color:#e7e0fb;background:rgba(255,255,255,.05);
+    border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:10px 12px;cursor:pointer;text-align:left}
+  .tp-item.cur{border-color:var(--gold);background:rgba(255,207,74,.14)}
+  .tp-k{width:34px;height:22px;border-radius:5px;color:#1a1208;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center;flex:0 0 34px}
+  .tp-n{flex:1}
+  .tp-cancel{font:inherit;font-size:13px;color:#cfc4ea;background:transparent;border:0;padding:9px;cursor:pointer}
   .tchip.picked{border-color:var(--gold);box-shadow:0 0 0 2px rgba(255,207,74,.35);background:rgba(255,207,74,.12)}
   .tchip.dragging{opacity:.35}
   .rankhint{
@@ -1231,7 +1249,7 @@ function renderRankList() {
   cxBack.textContent = '✕ 关闭';
 
   const ORDER = ['T0', 'T1', 'T2', 'T3', 'T4'];
-  let h = '<div class="mnotes" style="margin-bottom:10px">按住头像 <b>0.4 秒</b>再拖到别的档位，<b>改动自动保存</b>；手滑一下是翻页，不会误触。<br>' +
+  let h = '<div class="mnotes" style="margin-bottom:10px">按住头像 <b>0.45 秒</b>再拖到别的档位，<b>改动自动保存</b>；点一下看详情，手滑是翻页。<br>' +
     '档位：<b>T0 夯</b> · <b>T1 顶级</b> · <b>T2 人上人</b> · <b>T3 NPC</b> · <b>T4 拉爆了</b></div>';
 
   ORDER.forEach(function (key) {
@@ -1256,7 +1274,10 @@ function renderRankList() {
 
   h += '<div class="rbtns"><button class="rbtn" id="rankReset">恢复默认</button></div>';
   cxBody.innerHTML = h;
-  Array.prototype.forEach.call(cxBody.querySelectorAll('.tchip'), bindRankDrag);
+  Array.prototype.forEach.call(cxBody.querySelectorAll('.tchip[data-n]'), bindRankDrag);
+  Array.prototype.forEach.call(cxBody.querySelectorAll('.tchip[data-n]'), function (el) {
+    el.addEventListener('click', function () { openCharByName(el.getAttribute('data-n')); });
+  });
   cxBody.querySelector('#rankReset').addEventListener('click', function () {
     tierMap = Object.assign({}, DEFAULT_TIERS);
     saveTiers();
@@ -1267,9 +1288,9 @@ function renderRankList() {
   cxBody.scrollTop = 0;
 }
 
-/* ---------- 排行榜拖动：长按 0.3 秒才启动，滑动优先 ---------- */
-let rDrag = null, rGhost = null, rZone = null, rMoved = false, rSX = 0, rSY = 0, rSrcTier = null;
-let rSuppressClick = false, rArmed = false, rTimer = null;
+/* ---------- 排行榜拖动：长按 0.45 秒启动，点一下看详情 ---------- */
+let rDrag = null, rGhost = null, rZone = null, rMoved = false, rSX = 0, rSY = 0;
+let rSuppressClick = false, rArmed = false, rTimer = null, rSrcTier = null;
 
 function rCleanup() {
   clearTimeout(rTimer); rTimer = null;
@@ -1316,10 +1337,11 @@ function rTrack(x, y) {
 function rDrop() {
   const name = rDrag ? rDrag.getAttribute('data-n') : null;
   const z = rZone;
-  if (z && rSrcTier === (z.getAttribute('data-tier') || '')) { rCleanup(); return; }
   rSuppressClick = true;
   setTimeout(function () { rSuppressClick = false; }, 500);
+  const sameZone = z && rSrcTier === (z.getAttribute('data-tier') || '');
   rCleanup();
+  if (sameZone) return;
   if (z && name) {
     tierMap[name] = z.getAttribute('data-tier') || '';
     saveTiers();
@@ -1337,11 +1359,7 @@ function onTouchMove(e) {
   if (!t) return;
   const dx = Math.abs(t.clientX - rSX), dy = Math.abs(t.clientY - rSY);
   if (!rArmed) {
-    if (dx > 10 || dy > 10) {
-      // 这是滑动，交给浏览器滚动，不拖
-      clearTimeout(rTimer); rTimer = null;
-      rCleanup();
-    }
+    if (dx > 10 || dy > 10) { clearTimeout(rTimer); rTimer = null; rCleanup(); }
     return;
   }
   if (e.cancelable) e.preventDefault();
@@ -1352,7 +1370,7 @@ function onTouchMove(e) {
 function onTouchEnd() {
   const armed = rArmed;
   clearTimeout(rTimer); rTimer = null;
-  if (armed) { rDrop(); return; }
+  if (armed && rMoved) { rDrop(); return; }
   rCleanup();
 }
 
@@ -1371,6 +1389,8 @@ function bindRankDrag(el) {
     if (e.button !== 0) return;
     rCleanup();
     rDrag = el; rMoved = false; rSX = e.clientX; rSY = e.clientY;
+    const zz = el.closest ? el.closest('.tiermembers') : null;
+    rSrcTier = zz ? (zz.getAttribute('data-tier') || '') : null;
     document.addEventListener('mousemove', onMouseMove);
     document.addEventListener('mouseup', onMouseEnd);
   });
