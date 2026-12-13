@@ -1519,6 +1519,8 @@ function confirmBox(msg, onOk) {
 }
 
 let pendingFocus = null;
+let moveSeq = {};        // 记录每张卡被移动的先后，用于把新移入的排在档位末尾
+let moveCounter = 0;
 
 function renderRankList(keepScroll) {
   const keepY = keepScroll ? cxBody.scrollTop : 0;
@@ -1558,7 +1560,11 @@ function renderRankList(keepScroll) {
 
   const ORDER = ['T0', 'T1', 'T2', 'T3', 'T4'];
   ORDER.forEach(function (key) {
-    const list = items.filter(function (it) { return (map[it.key] || '') === key; });
+    const list = items
+      .map(function (it, i) { return { it: it, i: i, seq: moveSeq[it.key] || 0 }; })
+      .filter(function (x) { return (map[x.it.key] || '') === key; })
+      .sort(function (a, b) { return (a.seq - b.seq) || (a.i - b.i); })
+      .map(function (x) { return x.it; });
     const col = TIER_COLOR[key] || '#5b5276';
     h += '<div class="tierrow"><div class="tierlab" style="background:' + col + '">' +
       '<b>' + key + '</b><span>' + (TIER_DESC[key] || '') + '</span>' +
@@ -1566,7 +1572,11 @@ function renderRankList(keepScroll) {
       list.map(chipHTML).join('') + '</div></div>';
   });
 
-  const rest = items.filter(function (it) { return !map[it.key]; });
+  const rest = items
+    .map(function (it, i) { return { it: it, i: i, seq: moveSeq[it.key] || 0 }; })
+    .filter(function (x) { return !map[x.it.key]; })
+    .sort(function (a, b) { return (a.seq - b.seq) || (a.i - b.i); })
+    .map(function (x) { return x.it; });
   if (rest.length) {
     h += '<div class="tierrow"><div class="tierlab" style="background:#5b5276;color:#fff">' +
       '<b>未排</b></div><div class="tiermembers" data-tier="">' +
@@ -1636,6 +1646,7 @@ let rSuppressClick = false, rArmed = false, rTimer = null, rSrcTier = null;
 function rCleanup() {
   clearTimeout(rTimer); rTimer = null;
   rArmed = false;
+  stopAutoScroll();
   if (rGhost && rGhost._wrap && rGhost._wrap.parentNode) rGhost._wrap.parentNode.removeChild(rGhost._wrap);
   if (rGhost && rGhost.parentNode) rGhost.parentNode.removeChild(rGhost);
   rGhost = null;
@@ -1673,11 +1684,7 @@ function rGhostStart(x, y) {
   rDrag.classList.add('dragging');
 }
 
-function rTrack(x, y) {
-  if (!rDrag) return;
-  if (!rGhost) rGhostStart(x, y);
-  rMoved = true;
-  rGhostPos(x, y);
+function rTrackZone(x, y) {
   const el = document.elementFromPoint(x, y);
   const z = el && el.closest ? el.closest('.tiermembers') : null;
   if (z !== rZone) {
@@ -1685,6 +1692,53 @@ function rTrack(x, y) {
     rZone = z;
     if (rZone) rZone.classList.add('over');
   }
+}
+
+let rSpeed = 0, rTimerScroll = null, rLastX = 0, rLastY = 0;
+
+function rAutoScrollLoop() {
+  if (!rDrag) { stopAutoScroll(); return; }
+  rUpdateSpeed(rLastY);
+  if (rSpeed) {
+    const before = cxBody.scrollTop;
+    cxBody.scrollTop = before + rSpeed;
+    if (cxBody.scrollTop !== before) rTrackZone(rLastX, rLastY);
+  }
+}
+
+function startAutoScroll() {
+  if (rTimerScroll) return;
+  rTimerScroll = setInterval(rAutoScrollLoop, 16);
+}
+
+function stopAutoScroll() {
+  if (rTimerScroll) { clearInterval(rTimerScroll); rTimerScroll = null; }
+  rSpeed = 0;
+}
+
+function rUpdateSpeed(y) {
+  const rect = cxBody.getBoundingClientRect();
+  const EDGE = 90;
+  const topGap = y - rect.top;
+  const botGap = rect.bottom - y;
+  if (topGap < EDGE) {
+    rSpeed = -Math.ceil((EDGE - topGap) / EDGE * 14);
+  } else if (botGap < EDGE) {
+    rSpeed = Math.ceil((EDGE - botGap) / EDGE * 14);
+  } else {
+    rSpeed = 0;
+  }
+}
+
+function rTrack(x, y) {
+  if (!rDrag) return;
+  if (!rGhost) rGhostStart(x, y);
+  rMoved = true;
+  rLastX = x; rLastY = y;
+  rGhostPos(x, y);
+  rUpdateSpeed(y);
+  rTrackZone(x, y);
+  startAutoScroll();
 }
 
 function rDrop() {
@@ -1697,6 +1751,7 @@ function rDrop() {
   if (sameZone) return;
   if (z && name) {
     curMap()[name] = z.getAttribute('data-tier') || '';
+    moveSeq[name] = ++moveCounter;
     saveCur();
     applyTiers();
     pendingFocus = name;
@@ -1706,7 +1761,7 @@ function rDrop() {
 }
 
 function onMouseMove(e) { e.preventDefault(); rTrack(e.clientX, e.clientY); }
-function onMouseEnd() { if (rMoved) rDrop(); else rCleanup(); }
+function onMouseEnd() { if (rMoved) { stopAutoScroll(); rTrackZone(rLastX, rLastY); rDrop(); } else rCleanup(); }
 
 function onTouchMove(e) {
   const t = e.touches[0];
@@ -1724,7 +1779,12 @@ function onTouchMove(e) {
 function onTouchEnd() {
   const armed = rArmed;
   clearTimeout(rTimer); rTimer = null;
-  if (armed && rMoved) { rDrop(); return; }
+  if (armed && rMoved) {
+    stopAutoScroll();
+    rTrackZone(rLastX, rLastY);   // 松手前按最后位置重新判定落点
+    rDrop();
+    return;
+  }
   rCleanup();
 }
 
@@ -1761,6 +1821,7 @@ function rankMoveSelected(t) {
   if (!rSel) return;
   const name = rSel;
   curMap()[name] = t;
+  moveSeq[name] = ++moveCounter;
   saveCur();
   applyTiers();
   rSel = null;
