@@ -1646,6 +1646,7 @@ function renderPetList() {
 let wFilter = '全部';
 let wLimit = 60;
 let wQuery = '';
+let wSort = 'quality';   // quality | qualityAsc | name | damage
 const QCOLOR = { white: '#d9d9d9', green: '#5ddc5d', blue: '#5aa9ff', purple: '#b06bff', orange: '#ffa53d', red: '#ff5a5a' };
 const QNAME = { white: '白', green: '绿', blue: '蓝', purple: '紫', orange: '橙', red: '红' };
 const ENAME = { fire: '火', poison: '毒', ice: '冰', thunder: '雷' };
@@ -1663,6 +1664,12 @@ function renderWeaponList() {
   CATS.forEach(function (c) {
     h += '<button class="fchip' + (wFilter === c ? ' on' : '') + '" data-c="' + c + '">' + c + '</button>';
   });
+  h += '</div>';
+  const qDir = wSort === 'qualityAsc' ? '白→红' : '红→白';
+  h += '<div class="fchips" id="wsorts">';
+  h += '<button class="fchip' + ((wSort === 'quality' || wSort === 'qualityAsc') ? ' on' : '') + '" data-sort="quality">品质 ' + qDir + '</button>';
+  h += '<button class="fchip' + (wSort === 'craft' ? ' on' : '') + '" data-sort="craft">可造优先</button>';
+  h += '<button class="fchip' + (wSort === 'damage' ? ' on' : '') + '" data-sort="damage">伤害高→低</button>';
   h += '</div><div id="wlist"></div>';
   cxBody.innerHTML = h;
 
@@ -1697,6 +1704,22 @@ function renderWeaponList() {
     });
   });
 
+  const sortEl = document.getElementById('wsorts');
+  Array.prototype.forEach.call(sortEl.querySelectorAll('.fchip'), function (b) {
+    b.addEventListener('click', function () {
+      const want = b.getAttribute('data-sort');
+      if (want === 'quality') {
+        wSort = (wSort === 'quality') ? 'qualityAsc' : 'quality';
+      } else {
+        wSort = want;
+      }
+      wLimit = 60;
+      renderWeaponList();
+      return;
+      drawCards();
+    });
+  });
+
   function drawCards() {
     const q = wQuery.trim().toLowerCase();
     const list = WEAPONS.filter(function (w) {
@@ -1705,9 +1728,28 @@ function renderWeaponList() {
       return true;
     });
     const QR = { red: 0, orange: 1, purple: 2, blue: 3, green: 4, white: 5 };
+    const dmg = function (w) {
+      const m = String(w.damage || '').match(/\d+(\.\d+)?/);
+      return m ? parseFloat(m[0]) : -1;
+    };
+    const rank = function (w) { return QR[w.quality] == null ? 9 : QR[w.quality]; };
     list.sort(function (a, b) {
-      const d = (QR[a.quality] == null ? 9 : QR[a.quality]) - (QR[b.quality] == null ? 9 : QR[b.quality]);
-      return d !== 0 ? d : a.name.localeCompare(b.name, 'zh');
+      if (wSort === 'damage') {
+        const dd = dmg(b) - dmg(a);
+        return dd !== 0 ? dd : a.name.localeCompare(b.name, 'zh');
+      }
+      if (wSort === 'craft') {
+        const ca = a.cf ? 0 : 1, cb = b.cf ? 0 : 1;
+        if (ca !== cb) return ca - cb;
+      }
+      const ra = rank(a), rb = rank(b);
+      if (ra === 9 || rb === 9) {
+        if (ra !== rb) return ra - rb;   // 无品质的永远沉底
+      } else {
+        const d = wSort === 'qualityAsc' ? (rb - ra) : (ra - rb);
+        if (d !== 0) return d;
+      }
+      return a.name.localeCompare(b.name, 'zh');
     });
     const shown = list.slice(0, wLimit);
     let s = '<div class="wtip">共 ' + list.length + ' 把，已显示 ' + shown.length + ' 把</div>';
