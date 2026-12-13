@@ -428,7 +428,8 @@
   .tiermembers{display:flex;flex-wrap:wrap;gap:7px;flex:1;align-content:flex-start;min-height:54px;transition:background .12s;border-radius:8px}
   .tiermembers.over{background:rgba(255,207,74,.16);outline:2px dashed #ffcf4a;outline-offset:-2px}
   .tchip.dragging{opacity:.3}
-  .tghost{position:fixed;z-index:999;pointer-events:none;opacity:.92;transform:translate(-50%,-50%) scale(1.1);box-shadow:0 10px 24px rgba(0,0,0,.6)}
+  .tghost{position:fixed;z-index:999;pointer-events:none;opacity:.92;transform:translate(-50%,-50%);box-shadow:0 10px 24px rgba(0,0,0,.6)}
+  .tghostwrap{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:999;contain:strict}
   .rbtns{display:flex;justify-content:center;margin:12px 0 4px}
   .rbtn{font:inherit;font-size:12px;padding:7px 16px;border-radius:9px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#cfc4ea;cursor:pointer}
   .rbtn:hover{background:rgba(255,255,255,.12)}
@@ -1295,6 +1296,7 @@ let rSuppressClick = false, rArmed = false, rTimer = null, rSrcTier = null;
 function rCleanup() {
   clearTimeout(rTimer); rTimer = null;
   rArmed = false;
+  if (rGhost && rGhost._wrap && rGhost._wrap.parentNode) rGhost._wrap.parentNode.removeChild(rGhost._wrap);
   if (rGhost && rGhost.parentNode) rGhost.parentNode.removeChild(rGhost);
   rGhost = null;
   if (rZone) rZone.classList.remove('over');
@@ -1309,13 +1311,25 @@ function rCleanup() {
   document.removeEventListener('touchcancel', onTouchEnd);
 }
 
+function rClamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+function rGhostPos(x, y) {
+  if (!rGhost) return;
+  const w = window.innerWidth, h = window.innerHeight;
+  rGhost.style.left = rClamp(x, 36, w - 36) + 'px';
+  rGhost.style.top = rClamp(y, 36, h - 36) + 'px';
+}
+
 function rGhostStart(x, y) {
   if (!rDrag || rGhost) return;
+  const wrap = document.createElement('div');
+  wrap.className = 'tghostwrap';
   rGhost = rDrag.cloneNode(true);
   rGhost.className = 'tchip tghost';
-  rGhost.style.left = x + 'px';
-  rGhost.style.top = y + 'px';
-  document.body.appendChild(rGhost);
+  wrap.appendChild(rGhost);
+  document.body.appendChild(wrap);
+  rGhost._wrap = wrap;
+  rGhostPos(x, y);
   rDrag.classList.add('dragging');
 }
 
@@ -1323,8 +1337,7 @@ function rTrack(x, y) {
   if (!rDrag) return;
   if (!rGhost) rGhostStart(x, y);
   rMoved = true;
-  rGhost.style.left = x + 'px';
-  rGhost.style.top = y + 'px';
+  rGhostPos(x, y);
   const el = document.elementFromPoint(x, y);
   const z = el && el.closest ? el.closest('.tiermembers') : null;
   if (z !== rZone) {
