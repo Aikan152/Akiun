@@ -1811,7 +1811,11 @@ function rankSelect(name) {
         '<button class="rh-btn" id="rhCancel">取消</button>';
       const bd = document.getElementById('rhDetail');
       const bc = document.getElementById('rhCancel');
-      if (bd) bd.addEventListener('click', function (ev) { ev.stopPropagation(); openCharByName(rSel); });
+      if (bd) bd.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        const cname = (rSel && rSel.indexOf('|') >= 0) ? rSel.split('|')[0] : rSel;
+        openCharByName(cname);
+      });
       if (bc) bc.addEventListener('click', function (ev) { ev.stopPropagation(); rankSelect(rSel); });
     }
   }
